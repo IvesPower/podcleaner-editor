@@ -6,7 +6,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from podcleaner_editor.audio_io import _run, probe
+import soundfile as sf
+
+from podcleaner_editor.audio_io import _run
 from podcleaner_editor.errors import EditorError
 
 SILENCE_LUFS = -70.0
@@ -37,12 +39,14 @@ def measure(paths: list[Path], gains_db: list[float] | None = None) -> Loudness:
     if len(gains_db) != len(paths):
         raise ValueError(f"{len(gains_db)} gains for {len(paths)} files.")
     args = ["ffmpeg", "-nostdin", "-nostats", "-hide_banner"]
+    # Every input is a WAV: naming the format keeps ffmpeg from guessing another one from the
+    # samples (ffmpeg 9 misread a quiet 1 kHz test sine).
     for path in paths:
-        args += ["-i", path]
+        args += ["-f", "wav", "-i", path]
     prep = ""
     for i, (path, gain) in enumerate(zip(paths, gains_db, strict=True)):
         volume = f"volume={gain}dB," if gain != 0.0 else ""
-        if probe(path).channels == 1:
+        if sf.info(str(path)).channels == 1:
             prep += f"[{i}:a]{volume}pan=stereo|c0=c0|c1=c0[c{i}];"
         else:
             prep += f"[{i}:a]{volume}anull[c{i}];"

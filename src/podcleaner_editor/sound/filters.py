@@ -15,7 +15,7 @@ def apply_filters(source: Path, target: Path, filters: str) -> None:
     An empty `filters` copies the audio. Sample rate and channels are kept. A file that
     passes the 4 GiB limit of a plain WAV is written as RF64.
     """
-    args = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source]
+    args = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "wav", "-i", source]
     if filters:
         args += ["-af", filters]
     args += ["-c:a", "pcm_f32le", "-f", "wav", "-rf64", "auto", target]
