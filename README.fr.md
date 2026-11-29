@@ -8,7 +8,7 @@ Un outil en ligne de commande qui fait le travail répétitif du montage d'un é
 
 ## Ce qu'il fera
 
-- **Son studio** : réduction du bruit et de la réverb (DeepFilterNet 3), puis passe-haut, EQ et compresseur sur chaque voix, et un seul gain commun pour que le mixage tombe à -16 LUFS et -1 dBTP.
+- **Son studio** : réduction du bruit et de la réverb (DeepFilterNet 3, deux passages), puis passe-haut, EQ et compresseur sur chaque voix, et un seul gain commun pour que le mixage tombe à -16 LUFS et -1 dBTP.
 - **Blancs** : raccourcit à environ 0,4 s tout silence de plus de 1 s où toutes les pistes se taisent, avec un fondu.
 - **Hésitations** : retire les « euh » isolés qui ne cassent pas la phrase, signale les autres.
 - **Paroles qui se chevauchent** : pose un timecode chaque fois qu'une personne tente de parler par-dessus l'autre sans prendre la parole.
@@ -87,7 +87,7 @@ Un épisode de 2 h 10 pèse environ 2,3 Go par piste. Le traitement du son deman
 
 ### Son studio
 
-Chaque piste de voix passe par DeepFilterNet 3 (bruit et réverb courte), puis par des filtres ffmpeg (passe-haut, EQ, compresseur) ; le film n'est pas traité, seulement mis au niveau et limité : son propre gain l'amène au volume des voix, pour que ses extraits passent au niveau de la parole (aucun gain quand l'analyse n'a trouvé aucun extrait de film). Puis un limiteur sur chaque piste, et un autre lié entre elles pour que le mixage reste leur somme, permettent à un seul gain, commun à toutes les pistes et au mixage, d'amener le mixage à -16 LUFS sans dépasser -1 dBTP ; quand le pic réel l'arrête avant la cible, le fichier de montage le dit. Le premier lancement télécharge une fois le modèle DeepFilterNet. `--dry-run` ne fait aucun traitement du son.
+Chaque piste de voix passe deux fois par DeepFilterNet 3 (bruit et réverb courte ; `[sound] denoise_passes`, 2 par défaut, choisi à l'oreille), puis par des filtres ffmpeg (passe-haut, EQ, compresseur) ; le film n'est pas traité, seulement mis au niveau et limité : son propre gain l'amène au volume des voix, pour que ses extraits passent au niveau de la parole (aucun gain quand l'analyse n'a trouvé aucun extrait de film). Puis un limiteur sur chaque piste, et un autre lié entre elles pour que le mixage reste leur somme, permettent à un seul gain, commun à toutes les pistes et au mixage, d'amener le mixage à -16 LUFS sans dépasser -1 dBTP ; quand le pic réel l'arrête avant la cible, le fichier de montage le dit. Le premier lancement télécharge une fois le modèle DeepFilterNet. `--dry-run` ne fait aucun traitement du son.
 
 La section `### Sound` du fichier de montage donne la chaîne, le gain du film, le gain commun, ce que le limiteur lié a baissé (passages, secondes, baisse la plus forte), et le volume et le pic réel de chaque fichier avant et après. La section `[sound]` de la configuration la règle : `enabled`, `denoise` (`false` garde les seuls filtres ffmpeg), `filters` (la chaîne de filtres ffmpeg, à régler à l'oreille), `target_lufs` (-16,0) et `true_peak_db` (-1,0).
 

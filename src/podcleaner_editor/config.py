@@ -34,6 +34,8 @@ class Settings:
     gate_release_s: float = 0.1
     sound_enabled: bool = True
     sound_denoise: bool = True
+    # Two passes, chosen by ear on the test recording (Nov 29, 2026): less room left on the voice.
+    sound_denoise_passes: int = 2
     sound_filters: str = (
         "highpass=f=100,lowshelf=f=250:g=-4,equalizer=f=500:t=q:w=1:g=-1.5,"
         "equalizer=f=2500:t=q:w=1:g=-1,highshelf=f=4500:g=-7,"
@@ -126,6 +128,10 @@ _KEYS: dict[tuple[str, str], tuple[str, str]] = {
     ("sound", "denoise"): (
         "sound_denoise",
         "Remove noise and reverb with DeepFilterNet before the filters.",
+    ),
+    ("sound", "denoise_passes"): (
+        "sound_denoise_passes",
+        "How many times DeepFilterNet runs on each voice (1 to 3; 2 removes more reverb).",
     ),
     ("sound", "filters"): (
         "sound_filters",
@@ -261,6 +267,8 @@ def load_settings(path: Path) -> Settings:
             if name == "sound_true_peak_db" and not -20.0 <= values[name] <= 0.0:
                 # The limiter's level, 0.5 dB under it, must stay within what alimiter takes.
                 raise EditorError(f"{label} must be between -20.0 and 0.0 dBTP")
+            if name == "sound_denoise_passes" and not 1 <= values[name] <= 3:
+                raise EditorError(f"{label} must be 1, 2 or 3")
             if name in _SINGLE_WORDS:
                 _check_single_words(values[name], label)
     return Settings(**values)

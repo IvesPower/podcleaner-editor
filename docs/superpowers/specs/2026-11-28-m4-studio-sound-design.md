@@ -66,7 +66,7 @@ Trials of Nov 28, 2026, on Julien's track:
 
 ### The chain of one voice track
 
-1. **DeepFilterNet 3** (noise and reverb), on a mono 48 kHz copy of the track, brought back to its own rate and channels. Can be turned off (`[sound] denoise = false`).
+1. **DeepFilterNet 3** (noise and reverb), twice by default (`[sound] denoise_passes = 2`, 1 to 3: after listening on Nov 29, 2026, Julien still heard a little reverb with one pass and chose two), on a mono 48 kHz copy of the track, brought back to its own rate and channels. Can be turned off (`[sound] denoise = false`).
 2. **ffmpeg filters** (`[sound] filters`), by default those of "v5":
    `highpass=f=100,lowshelf=f=250:g=-4,equalizer=f=500:t=q:w=1:g=-1.5,equalizer=f=2500:t=q:w=1:g=-1,highshelf=f=4500:g=-7,acompressor=threshold=-26dB:ratio=3:attack=10:release=250:makeup=2`
 3. The result is written to a temporary file in the output folder (`.<name>.<voice>.sound.tmp.wav`, 32-bit float), which replaces the raw file as the source of the M3 writer, then is deleted.
@@ -87,7 +87,7 @@ The film track is not processed. The M3 gate and cuts then apply unchanged; the 
 ### The edit file
 
 A new `### Sound` section:
-- the chain (`DeepFilterNet 3 + filters`, `filters only`, or `Not processed` when `enabled = false`), the film gain and the shared gain applied, and what the linked limiter did (`Limiter: <n> passages, <s> s reduced, deepest -<dB> dB.`, or `Limiter: no reduction.`);
+- the chain (`DeepFilterNet 3 (2 passes) + filters`, `DeepFilterNet 3 + filters` with one pass, `filters only`, or `Not processed` when `enabled = false`), the film gain and the shared gain applied, and what the linked limiter did (`Limiter: <n> passages, <s> s reduced, deepest -<dB> dB.`, or `Limiter: no reduction.`);
 - one table row per written track and for the mix: LUFS and true peak before (the raw file) and after (the written file).
 
 ### Disk and time

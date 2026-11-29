@@ -66,7 +66,7 @@ Essais du 28 nov. 2026, sur la piste de Julien :
 
 ### La chaîne d'une piste de voix
 
-1. **DeepFilterNet 3** (bruit et réverb), sur une copie mono à 48 kHz de la piste, remise à sa fréquence et à ses canaux d'origine. Désactivable (`[sound] denoise = false`).
+1. **DeepFilterNet 3** (bruit et réverb), deux fois par défaut (`[sound] denoise_passes = 2`, de 1 à 3 : après écoute le 29 nov. 2026, Julien entendait encore un peu de réverb avec un seul passage et a choisi deux), sur une copie mono à 48 kHz de la piste, remise à sa fréquence et à ses canaux d'origine. Désactivable (`[sound] denoise = false`).
 2. **Filtres ffmpeg** (`[sound] filters`), par défaut ceux de « v5 » :
    `highpass=f=100,lowshelf=f=250:g=-4,equalizer=f=500:t=q:w=1:g=-1.5,equalizer=f=2500:t=q:w=1:g=-1,highshelf=f=4500:g=-7,acompressor=threshold=-26dB:ratio=3:attack=10:release=250:makeup=2`
 3. Le résultat est écrit dans un fichier temporaire du dossier de sortie (`.<nom>.<voix>.sound.tmp.wav`, float 32 bits), qui remplace le brut comme source de l'écriture du M3, puis il est supprimé.
@@ -87,7 +87,7 @@ La piste film n'est pas traitée. La porte et les coupes du M3 s'appliquent ensu
 ### Le fichier de montage
 
 Une nouvelle section `### Sound` :
-- la chaîne (`DeepFilterNet 3 + filters` ou `filters only`, ou `Not processed` si `enabled = false`), le gain du film et le gain commun appliqués, et ce qu'a fait le limiteur lié (`Limiter: <n> passages, <s> s reduced, deepest -<dB> dB.`, ou `Limiter: no reduction.`) ;
+- la chaîne (`DeepFilterNet 3 (2 passes) + filters`, `DeepFilterNet 3 + filters` avec un seul passage, ou `filters only`, ou `Not processed` si `enabled = false`), le gain du film et le gain commun appliqués, et ce qu'a fait le limiteur lié (`Limiter: <n> passages, <s> s reduced, deepest -<dB> dB.`, ou `Limiter: no reduction.`) ;
 - un tableau par piste écrite et pour le mixage : LUFS et true peak avant (le brut) et après (le fichier écrit).
 
 ### Disque et temps

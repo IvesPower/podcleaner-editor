@@ -8,7 +8,7 @@ A command-line tool that does the repetitive part of editing a podcast episode, 
 
 ## What it will do
 
-- **Studio sound**: noise and reverb reduction (DeepFilterNet 3), then high-pass, EQ and compressor on each voice, and one shared gain so the mix lands at -16 LUFS and -1 dBTP.
+- **Studio sound**: noise and reverb reduction (DeepFilterNet 3, two passes), then high-pass, EQ and compressor on each voice, and one shared gain so the mix lands at -16 LUFS and -1 dBTP.
 - **Silences**: shortens to about 0.4 s every silence longer than 1 s where all tracks are quiet, with a fade.
 - **Hesitations**: removes isolated "uh"s that don't break the sentence, and flags the others.
 - **Overlapping speech**: marks with a timecode each time someone tries to talk over the other person without taking the floor.
@@ -87,7 +87,7 @@ A 2 h 10 episode weighs about 2.3 GB per track. The sound stage also needs float
 
 ### Studio sound
 
-Each voice track goes through DeepFilterNet 3 (noise and short reverb), then ffmpeg filters (high-pass, EQ, compressor); the film is not processed, only levelled and limited: its own gain brings it to the voices' loudness, so its clips play at the level of the speech (no gain when the analysis found no film clip). Then a limiter on each track, and one linked across them so the mix stays their sum, let one gain, shared by every track and the mix, bring the mix to -16 LUFS without passing -1 dBTP; when the true peak stops it short of the target, the edit file says so. The first run downloads the DeepFilterNet model once. `--dry-run` does no sound processing.
+Each voice track goes through DeepFilterNet 3 twice (noise and short reverb; `[sound] denoise_passes`, 2 by default, chosen by ear), then ffmpeg filters (high-pass, EQ, compressor); the film is not processed, only levelled and limited: its own gain brings it to the voices' loudness, so its clips play at the level of the speech (no gain when the analysis found no film clip). Then a limiter on each track, and one linked across them so the mix stays their sum, let one gain, shared by every track and the mix, bring the mix to -16 LUFS without passing -1 dBTP; when the true peak stops it short of the target, the edit file says so. The first run downloads the DeepFilterNet model once. `--dry-run` does no sound processing.
 
 The `### Sound` section of the edit file gives the chain, the film gain, the shared gain, how much the linked limiter lowered (passages, seconds, deepest reduction), and the loudness and true peak of each file before and after. The `[sound]` section of the configuration sets it: `enabled`, `denoise` (`false` keeps the ffmpeg filters only), `filters` (the ffmpeg filter chain, to tune by ear), `target_lufs` (-16.0) and `true_peak_db` (-1.0).
 

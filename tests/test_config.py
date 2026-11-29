@@ -239,3 +239,12 @@ def test_template_round_trips_sound_settings(tmp_path):
     path = _write(tmp_path / "c.toml", render_template(settings_values(Settings())))
     assert load_settings(path) == Settings()
     assert "[sound]" in path.read_text(encoding="utf-8")
+
+
+def test_denoise_passes_read_and_checked(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text("[sound]\ndenoise_passes = 1\n", encoding="utf-8")
+    assert load_settings(path).sound_denoise_passes == 1
+    path.write_text("[sound]\ndenoise_passes = 4\n", encoding="utf-8")
+    with pytest.raises(EditorError, match=r"\[sound\] denoise_passes must be 1, 2 or 3"):
+        load_settings(path)

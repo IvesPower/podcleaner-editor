@@ -343,13 +343,19 @@ def _process_voices(
         target = _sound_tmp(out_dir, episode.name, slug)
         temporaries.append(target)
         if settings.sound_denoise:
-            denoised = _sound_tmp(out_dir, episode.name, slug, ".denoised")
-            temporaries.append(denoised)
             denoiser = denoiser or make_denoiser()
-            denoise_file(source, denoised, denoiser)
-            apply_filters(denoised, target, settings.sound_filters)
-            with contextlib.suppress(OSError):  # else left to the caller's cleanup
-                denoised.unlink(missing_ok=True)
+            current = source
+            for k in range(1, settings.sound_denoise_passes + 1):
+                denoised = _sound_tmp(out_dir, episode.name, slug, f".denoised{k}")
+                temporaries.append(denoised)
+                denoise_file(current, denoised, denoiser)
+                if current != source:
+                    with contextlib.suppress(OSError):  # else left to the caller's cleanup
+                        current.unlink(missing_ok=True)
+                current = denoised
+            apply_filters(current, target, settings.sound_filters)
+            with contextlib.suppress(OSError):
+                current.unlink(missing_ok=True)
         else:
             apply_filters(source, target, settings.sound_filters)
         processed[track.label] = target
@@ -450,9 +456,10 @@ def _render_with_sound(
     episode = result.episode
     n_total, pieces = _plan(result, settings, rate)
     raw = [t.info.path for t in episode.tracks]
-    # The processed voices, one more voice file at a time (denoised, or limited), the film.
+    # The processed voices, two more voice files at a time (two denoise passes, or limited),
+    # the film.
     sizes = [_float_bytes(t.info.path) for t in episode.voices]
-    extra = sum(sizes) + max(sizes) + _float_bytes(episode.film.info.path)
+    extra = sum(sizes) + 2 * max(sizes) + _float_bytes(episode.film.info.path)
     check_space(raw, sum(p.end - p.start for p in pieces), out_dir, extra_bytes=extra)
 
     temporaries: list[Path] = []
@@ -501,7 +508,9 @@ def _render_with_sound(
     rows = tuple(
         (path.name, before, measure([path])) for path, before in zip(written, befores, strict=True)
     )
-    chain = "DeepFilterNet 3 + filters" if settings.sound_denoise else "filters only"
+    passes = settings.sound_denoise_passes
+    times = "" if passes == 1 else f" ({passes} passes)"
+    chain = f"DeepFilterNet 3{times} + filters" if settings.sound_denoise else "filters only"
     info = SoundInfo(
         chain,
         fg,

@@ -731,7 +731,13 @@ def test_run_processes_the_voices_not_the_film(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "make_denoiser", make)
     out = _sound_run(tmp_path, monkeypatch, progress=messages.append)
 
-    assert denoised == ["julien.wav", "franck.wav"]
+    # Two DeepFilterNet passes per voice, the second on the first one's output.
+    assert denoised == [
+        "julien.wav",
+        ".ep.julien.denoised1.sound.tmp.wav",
+        "franck.wav",
+        ".ep.franck.denoised1.sound.tmp.wav",
+    ]
     limited = [
         ".ep.julien.limited.sound.tmp.wav",
         ".ep.franck.limited.sound.tmp.wav",
@@ -879,7 +885,7 @@ def test_sound_section_in_edit_file(tmp_path, monkeypatch):
     assert text.index("### Tracks") < text.index("### Sound") < text.index("### Silences")
     lines = _sound_lines(text)
     assert re.fullmatch(
-        r"DeepFilterNet 3 \+ filters · film [+-]\d+\.\d dB · gain [+-]\d+\.\d dB · "
+        r"DeepFilterNet 3 \(2 passes\) \+ filters · film [+-]\d+\.\d dB · gain [+-]\d+\.\d dB · "
         r"target -16\.0 LUFS\. Limiter: (no reduction|\d+ passages?, \d+\.\d s reduced, "
         r"deepest -\d+\.\d dB)\.",
         lines[0],
@@ -961,8 +967,8 @@ def test_space_check_counts_the_sound_temporaries(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "check_space", check)
     with pytest.raises(EditorError, match="Not enough disk space"):
         _sound_run(tmp_path, monkeypatch)
-    # Two mono float voices of 30 s at 8 kHz, one intermediate file at a time, and the film.
-    assert seen == [4 * (30 * RATE * 4 + 4096)]
+    # Two mono float voices of 30 s at 8 kHz, two intermediate files at a time, and the film.
+    assert seen == [5 * (30 * RATE * 4 + 4096)]
     assert not (tmp_path / "out" / ".ep.julien.sound.tmp.wav").exists()
 
 
@@ -1178,3 +1184,15 @@ def test_pedit_studio_sound(tmp_path):
     reference = decode_mono_16k(AUPHONIC_MP3)[int(AUPHONIC_SPEECH_START_S * ANALYSIS_RATE) :]
     difference = np.abs(ours - _band_balance_db(reference))
     assert difference.mean() <= 2.5, difference
+
+
+def test_one_denoise_pass_when_asked(tmp_path, monkeypatch):
+    seen = []
+
+    def denoise(source, target, denoiser, **kwargs):
+        seen.append(Path(source).name)
+        target.write_bytes(Path(source).read_bytes())
+
+    monkeypatch.setattr(pipeline, "denoise_file", denoise)
+    _sound_run(tmp_path, monkeypatch, replace(SETTINGS, sound_denoise_passes=1))
+    assert seen == ["julien.wav", "franck.wav"]
