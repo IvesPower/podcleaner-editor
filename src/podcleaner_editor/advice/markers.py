@@ -66,26 +66,29 @@ def review_candidates(
     if not asked:
         return [], []
     answer = client.ask(KIND, SYSTEM, "\n".join(lines), SCHEMA)
-    items = {i["number"]: i for i in (answer or {}).get("items", []) if isinstance(i, dict)}
+    raw = (answer or {}).get("items")
+    raw = raw if isinstance(raw, list) else []
     events: list[Event] = []
     opinions: list[Opinion] = []
     for number, decision, reason in valid_items(answer, len(asked), (*_TYPES, "none")):
         candidate, shown = asked[number - 1]
-        first, last = items[number].get("first_word"), items[number].get("last_word")
+        span = (shown[0].start, shown[-1].end)
+        if decision == "none":
+            opinions.append(Opinion("marker", *span, candidate.track, decision, reason))
+            continue
+        item = next(i for i in raw if isinstance(i, dict) and i.get("number") == number)
+        first, last = item.get("first_word"), item.get("last_word")
         if not (_is_index(first, len(shown)) and _is_index(last, len(shown)) and first <= last):
             continue
-        opinions.append(
-            Opinion("marker", shown[0].start, shown[-1].end, candidate.track, decision, reason)
-        )
-        if decision != "none":
-            events.append(
-                Event(
-                    _TYPES[decision],
-                    shown[first - 1].start,
-                    shown[last - 1].end,
-                    candidate.track,
-                    f"Claude: {reason}",
-                    source="claude",
-                )
+        opinions.append(Opinion("marker", *span, candidate.track, decision, reason))
+        events.append(
+            Event(
+                _TYPES[decision],
+                shown[first - 1].start,
+                shown[last - 1].end,
+                candidate.track,
+                f"Claude: {reason}",
+                source="claude",
             )
+        )
     return events, opinions

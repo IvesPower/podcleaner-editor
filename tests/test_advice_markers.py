@@ -85,3 +85,26 @@ def test_no_candidate_asks_nothing():
 def test_no_answer_gives_nothing():
     _, events, opinions = _review(None)
     assert events == [] and opinions == []
+
+
+def test_none_needs_no_word_numbers():
+    item = {"number": 1, "decision": "none", "reason": "a first name"}
+    _, events, opinions = _review({"items": [item]})
+    assert events == []
+    assert opinions == [Opinion("marker", 0.0, 2.3, "Julien", "none", "a first name")]
+
+
+def test_malformed_answers_never_crash():
+    good = _item("cut_request", 2, 7, number=2)
+    c2 = MarkerCandidate("Julien", 0, 6)
+    bad_items = [
+        {"decision": "cut_request", "first_word": 1, "last_word": 2, "reason": "x"},
+        {**_item("cut_request"), "number": [1]},
+        "text",
+        None,
+        {**_item("cut_request"), "number": 1},
+        {**_item("none"), "number": 1},
+    ]
+    for answer in [{"items": None}, {"items": "x"}, {"items": bad_items + [good]}]:
+        _, events, opinions = _review(answer, (CANDIDATE, c2))
+        assert len(events) == len(opinions) == (1 if answer["items"] == bad_items + [good] else 0)
