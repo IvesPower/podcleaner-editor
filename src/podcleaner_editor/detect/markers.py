@@ -1,6 +1,7 @@
 """Spoken instructions to Claude ("Dis Claude, on va couper ce passage-là.") heard in the
 transcription."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -182,3 +183,40 @@ def _marker(
         reason += f"; instruction kept: {blocked}"
     event = Event(event_type, span.start, span.end, track, reason)
     return Marker(event, None if blocked else window)
+
+
+@dataclass(frozen=True)
+class MarkerCandidate:
+    """A passage that may be a spoken instruction; `first` and `last` index the track's words."""
+
+    track: str
+    first: int
+    last: int
+
+
+def find_marker_candidates(
+    words: list[Word], track: str, kept: Sequence[Marker], settings: Settings
+) -> list[MarkerCandidate]:
+    """Passages the strict rule missed, for Claude to judge.
+
+    The trigger may be badly heard (`marker_loose_score`) and anywhere in the sentence; an
+    action word must follow it within `marker_max_s`. Passages of a marker in `kept` are left out.
+    """
+    trigger = normalize(settings.marker_trigger)
+    candidates = []
+    i = 0
+    while i < len(words):
+        tokens = _tokens(words[i])
+        if not tokens or fuzz.ratio(tokens[0], trigger) < settings.marker_loose_score:
+            i += 1
+            continue
+        first = i - 1 if i > 0 and _tokens(words[i - 1]) == [_CALL_WORD] else i
+        last, _ = _end(words, first, i, settings)
+        if _event_type(words[i + 1 : last + 1], settings) is None:
+            i += 1
+            continue
+        start, end = words[first].start, words[last].end
+        if not any(m.event.start < end and start < m.event.end for m in kept):
+            candidates.append(MarkerCandidate(track, first, last))
+        i = last + 1
+    return candidates
