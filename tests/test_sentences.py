@@ -50,3 +50,14 @@ def test_render_numbered():
 def test_no_words():
     assert split_sentences({}) == []
     assert split_sentences({"a": []}) == []
+
+
+def test_pause_at_exact_threshold_splits():
+    words = [Word(" un", 0.0, 0.5), Word(" deux", 1.5, 2.0)]
+    assert len(split_sentences({"a": words}, pause_s=1.0)) == 2
+
+
+def test_closing_quotes_and_brackets_end_a_sentence():
+    for end in ["fin.»", "fin. »", "fin ?)", 'fin!"', "fin…»", "fin. »"]:
+        words = [Word(f" {end}", 0.0, 0.5), Word(" suite", 0.6, 1.0)]
+        assert len(split_sentences({"a": words})) == 2, end

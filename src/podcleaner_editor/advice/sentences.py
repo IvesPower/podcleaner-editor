@@ -1,12 +1,13 @@
 """The transcript cut into numbered sentences, as Claude reads it."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from podcleaner_editor.analysis.words import Word
 from podcleaner_editor.timeline import Interval
 
 _SENTENCE_END = (".", "?", "!", "…")
+_CLOSERS = " \u00a0\u202f»\"')]"
 
 
 @dataclass(frozen=True)
@@ -27,8 +28,8 @@ def _split_track(track: str, words: Sequence[Word], pause_s: float, max_s: float
     first = 0
     for i, word in enumerate(words):
         last = i == len(words) - 1
-        ends = word.text.strip().endswith(_SENTENCE_END)
-        pause = not last and words[i + 1].start - word.end > pause_s
+        ends = word.text.rstrip(_CLOSERS).endswith(_SENTENCE_END)
+        pause = not last and words[i + 1].start - word.end >= pause_s
         too_long = not last and words[i + 1].end - words[first].start > max_s
         if last or ends or pause or too_long:
             text = " ".join(w.text.strip() for w in words[first : i + 1])
@@ -43,10 +44,7 @@ def split_sentences(
     """Sentences of every track, sorted by start and numbered from 1."""
     found = [s for track, ws in words.items() for s in _split_track(track, ws, pause_s, max_s)]
     found.sort(key=lambda s: (s.start, s.track))
-    return [
-        Sentence(n, s.track, s.start, s.end, s.text, s.first_word, s.last_word)
-        for n, s in enumerate(found, start=1)
-    ]
+    return [replace(s, number=n) for n, s in enumerate(found, start=1)]
 
 
 def _minutes_seconds(seconds: float) -> str:
