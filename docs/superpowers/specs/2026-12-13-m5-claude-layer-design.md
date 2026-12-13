@@ -152,7 +152,7 @@ pedit learn --raw <raw.wav> [--raw <voice 2.wav>] --edited <edit.wav>
 ### 7. The edit file
 
 - Claude's events have `source = "claude"`; the reason column says so.
-- A new `### Claude` section in the report:
+- The report's `### Claude's opinions` section, which today says "None: processed without Claude.", is filled in:
   - the status line (used, not logged in, turned off, stopped after an error, and which);
   - per kind of question: calls, time, tokens;
   - the log of opinions: for each "euh" judged, overlap sorted, instruction recognized and suggestion, the timecode, the opinion and the reason.

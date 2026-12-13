@@ -152,7 +152,7 @@ pedit learn --raw <brut.wav> [--raw <voix 2.wav>] --edited <montage.wav>
 ### 7. Le fichier de montage
 
 - Les événements de Claude ont `source = "claude"` ; la colonne de la raison le dit.
-- Une nouvelle section `### Claude` dans le rapport :
+- La section `### Claude's opinions` du rapport, qui dit aujourd'hui « None: processed without Claude. », se remplit :
   - la ligne d'état (utilisé, non connecté, désactivé, arrêté après une erreur, et laquelle) ;
   - par sorte de question : appels, temps, jetons ;
   - le journal des avis : pour chaque « euh » jugé, chevauchement trié, consigne reconnue et suggestion, le timecode, l'avis et la raison.
