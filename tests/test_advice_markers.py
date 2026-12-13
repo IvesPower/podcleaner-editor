@@ -108,3 +108,9 @@ def test_malformed_answers_never_crash():
     for answer in [{"items": None}, {"items": "x"}, {"items": bad_items + [good]}]:
         _, events, opinions = _review(answer, (CANDIDATE, c2))
         assert len(events) == len(opinions) == (1 if answer["items"] == bad_items + [good] else 0)
+
+
+def test_items_are_matched_on_integer_numbers_only():
+    fake = {**_item("cut_request", 1, 1), "number": 1.0}
+    _, events, _ = _review({"items": [fake, _item("cut_request", 2, 7)]})
+    assert [(e.start, e.end) for e in events] == [(0.5, 2.3)]

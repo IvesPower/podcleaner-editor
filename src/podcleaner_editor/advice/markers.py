@@ -76,7 +76,11 @@ def review_candidates(
         if decision == "none":
             opinions.append(Opinion("marker", *span, candidate.track, decision, reason))
             continue
-        item = next(i for i in raw if isinstance(i, dict) and i.get("number") == number)
+        item = next(
+            i
+            for i in raw
+            if isinstance(i, dict) and type(i.get("number")) is int and i["number"] == number
+        )
         first, last = item.get("first_word"), item.get("last_word")
         if not (_is_index(first, len(shown)) and _is_index(last, len(shown)) and first <= last):
             continue
