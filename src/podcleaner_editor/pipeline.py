@@ -11,8 +11,10 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from platformdirs import user_cache_dir
 
 from podcleaner_editor import __version__
+from podcleaner_editor.advice import examples
 from podcleaner_editor.analysis.activity import loud_intervals, noise_floor_db, own_speech
 from podcleaner_editor.analysis.film import film_activity, film_clips
 from podcleaner_editor.analysis.gate import gate_open
@@ -570,3 +572,71 @@ def run(
     except OSError as exc:
         raise EditorError(f"Could not write to {out_dir}: {exc}") from exc
     return [path, *outputs]
+
+
+_MIN_ALIGNED = 0.5
+
+
+def _whole_words(
+    path: Path,
+    settings: Settings,
+    transcriber: Transcriber | None,
+    cache_dir: Path,
+    progress: Callable[[str], None],
+) -> tuple[list[Word], Transcriber | None]:
+    """The words of a whole file (speech found by the VAD, then transcribed), cached."""
+    progress(f"Transcribing {path.name}…" + ("" if transcriber else _DOWNLOAD_NOTE))
+    samples = decode_mono_16k(path)
+    duration = len(samples) / ANALYSIS_RATE
+    speech = speech_intervals(samples, settings)
+    passages = [
+        p
+        for p in speech_passages(speech, duration, settings.passage_gap_s, settings.passage_pad_s)
+        if p.duration > 0
+    ]
+    if not passages:
+        return [], transcriber
+    cache_path = cache_dir / f"{path.stem}.{examples.fingerprint(path).split(':')[-1]}.json"
+    key = cache_key(path, passages, settings)
+    found = load_words(cache_path, "whole", key)
+    if found is not None:
+        return found, transcriber
+    transcriber = transcriber or make_transcriber(settings)
+    heard = transcribe_passages(samples, passages, transcriber)
+    try:
+        save_words(cache_path, "whole", key, heard)
+    except OSError as exc:
+        raise EditorError(f"Could not write to {cache_path.parent}: {exc}") from exc
+    return heard, transcriber
+
+
+def learn(
+    raw: Sequence[Path],
+    edited: Path,
+    name: str,
+    settings: Settings,
+    *,
+    transcriber: Transcriber | None = None,
+    progress: Callable[[str], None] = lambda _: None,
+) -> int:
+    """Compares the raw voices with the edit, saves what was removed as cut examples.
+
+    Returns the number of examples saved for this recording.
+    """
+    cache_dir = Path(user_cache_dir("podcleaner-editor")) / "learn"
+    raw_words: list[Word] = []
+    for path in raw:
+        heard, transcriber = _whole_words(path, settings, transcriber, cache_dir, progress)
+        raw_words += heard
+    raw_words.sort(key=lambda w: w.start)
+    edit_words, transcriber = _whole_words(edited, settings, transcriber, cache_dir, progress)
+    found, share = examples.compare(
+        raw_words, edit_words, name, examples.fingerprint(raw[0]), date.today().isoformat()
+    )
+    if share < _MIN_ALIGNED:
+        raise EditorError(
+            "The edit does not match the raw: "
+            f"only {round(share * 100)}% of its words were found in it."
+        )
+    examples.save_examples(examples.examples_path(), found)
+    return len(found)
