@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -191,6 +192,13 @@ def test_hesitations_section_lists_flagged_only():
         "| Original | Final | Track | Context | Reason |\n| --- | --- | --- | --- | --- |\n"
         "| 00:00:40.000 | 00:00:37.500 | Julien | a \\| euh b | Franck speaks |\n"
     ) in text
+
+
+def test_kept_fillers_are_not_in_the_flagged_table():
+    kept = replace(_filler(30.0, None, "Kept by Claude: rhythm"), flagged=False)
+    text = _render_full(fillers=[_filler(20.0, I(20.0, 20.5)), kept])
+    assert "1 hesitation removed (00:00:00.500), 0 flagged." in text
+    assert "Kept by Claude" not in text
 
 
 def test_hesitations_without_flagged_has_no_table():

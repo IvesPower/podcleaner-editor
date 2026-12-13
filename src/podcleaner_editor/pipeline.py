@@ -275,7 +275,7 @@ def markers_of(result: AnalysisResult) -> list[Marker]:
     markers += [
         Marker(max(0.0, cuts.to_final(f.word.start)), HESITATION_MARKER)
         for f in result.fillers
-        if f.cut is None
+        if f.cut is None and f.flagged
     ]
     return sorted(markers, key=lambda m: m.time_s)
 

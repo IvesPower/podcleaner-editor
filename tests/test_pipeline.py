@@ -16,6 +16,7 @@ from podcleaner_editor.cli import app
 from podcleaner_editor.config import Settings
 from podcleaner_editor.cutmap import CutMap
 from podcleaner_editor.detect.cuts import OTHER_SPEECH
+from podcleaner_editor.detect.fillers import Filler
 from podcleaner_editor.episode import load_episode
 from podcleaner_editor.errors import EditorError
 from podcleaner_editor.events import Event, EventType
@@ -583,6 +584,16 @@ def test_markers_of_never_go_below_zero(edit_files):
         Marker(0.0, "Overlap"),
         Marker(2.0, "Overlap"),
     ]
+
+
+def test_unflagged_filler_has_no_marker(edit_files):
+    a, b, film = edit_files
+    episode = load_episode([a, b], film, "ep", SETTINGS)
+    word = Word("euh", 1.0, 1.4)
+    kept = Filler(word, "Julien", "a [euh] b", None, "Kept by Claude: x", flagged=False)
+    flagged = Filler(Word("euh", 2.0, 2.4), "Julien", "a [euh] b", None, "Rule flag")
+    result = AnalysisResult(episode, [], CutMap(()), True, fillers=(kept, flagged))
+    assert pipeline.markers_of(result) == [Marker(2.0, "Hesitation")]
 
 
 def test_gate_follows_settings(tmp_path, monkeypatch):

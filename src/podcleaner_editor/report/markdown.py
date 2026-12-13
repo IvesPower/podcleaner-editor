@@ -173,7 +173,9 @@ def _hesitations(result: AnalysisResult) -> list[str]:
     if result.transcription is None:
         return [_NOT_TRANSCRIBED]
     cut = [f.cut for f in result.fillers if f.cut is not None]
-    flagged = sorted((f for f in result.fillers if f.cut is None), key=lambda f: f.word.start)
+    flagged = sorted(
+        (f for f in result.fillers if f.cut is None and f.flagged), key=lambda f: f.word.start
+    )
     removed = format_tc(sum(c.end - c.start for c in cut))
     head = f"{_plural(len(cut), 'hesitation')} removed ({removed}), {len(flagged)} flagged"
     if not flagged:
