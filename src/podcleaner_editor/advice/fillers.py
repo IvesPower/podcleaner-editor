@@ -1,9 +1,9 @@
 """Claude's opinion on the hesitations the rules would cut."""
 
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 
+from podcleaner_editor.advice.answers import valid_items
 from podcleaner_editor.advice.report import Opinion
 from podcleaner_editor.advice.sentences import Sentence, split_sentences
 from podcleaner_editor.analysis.words import Word
@@ -84,21 +84,7 @@ def judge_fillers(
     if answer is None:
         return result, []
     opinions: list[Opinion] = []
-    items = answer.get("items")
-    items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
-    # A number given twice is contradictory: neither answer is used.
-    counts = Counter(i["number"] for i in items if isinstance(i.get("number"), int))
-    for item in items:
-        number, decision, reason = item.get("number"), item.get("decision"), item.get("reason")
-        if (
-            not isinstance(number, int)
-            or isinstance(number, bool)
-            or not 1 <= number <= len(asked)
-            or counts[number] > 1
-            or decision not in ("cut", "keep")
-            or not isinstance(reason, str)
-        ):
-            continue
+    for number, decision, reason in valid_items(answer, len(asked), ("cut", "keep")):
         filler = result[asked[number - 1]]
         if decision == "keep":
             result[asked[number - 1]] = replace(
