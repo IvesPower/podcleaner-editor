@@ -63,7 +63,7 @@ Le hook `.claude/hooks/python_checks.py` lance Ruff et les tests rapides après 
 
 | Sujet | Décision |
 | --- | --- |
-| Paquet / commande | `podcleaner_editor` / `podcleaner-editor` et son alias `pedit` (`init`, `run`, `config [--path]`, `version`, `--version`). Installation : `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
+| Paquet / commande | `podcleaner_editor` / `podcleaner-editor` et son alias `pedit` (`init`, `run`, `learn`, `config [--path]`, `version`, `--version`). Installation : `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
 | Bannière | Nom en pixel art (demi-blocs, lettres #fbf2f1 sur pastille #94380c, couleurs du podcast, comme podcleaner-clips) au début de `init`, `run` et de la commande seule ; jamais hors terminal ; `--no-banner` ou `PODCLEANER_EDITOR_NO_BANNER=1` ; titre sur une ligne si le terminal est trop étroit ou ne sait pas afficher les blocs |
 | Assistant `init` | Pose les questions (dossier de sortie, forme d'enregistrement, prénoms des voix, Claude) et écrit le modèle commenté avec les réponses ; valeurs actuelles proposées par défaut, remplacement après confirmation, écriture atomique ; hors terminal ou `--no-input` : modèle commenté sans questions |
 | Configuration | TOML dans `platformdirs.user_config_dir("podcleaner-editor")/config.toml`, remplaçable par `--config` ou `PODCLEANER_EDITOR_CONFIG` |
