@@ -4,17 +4,17 @@
 
 Un outil en ligne de commande qui fait le travail répétitif du montage d'un épisode de podcast, du fichier brut aux pistes prêtes à finaliser à la main dans Logic Pro. Il remplace Auphonic pour le son et prépare le travail manuel restant avec des timecodes.
 
-> **État : début du développement.** Le montage fonctionne (jalons 1 à 4 : blancs, chevauchements, extraits de film, transcription, hésitations, marqueurs vocaux, les pistes montées, le mixage et les marqueurs, puis le son studio) ; les avis de Claude restent à venir. Les réglages du son studio ne sont pas encore validés à l'oreille. Voir la [feuille de route](docs/superpowers/plans/2026-11-05-roadmap.fr.md).
+> **État : début du développement.** Le montage fonctionne (jalons 1 à 5 : blancs, chevauchements, extraits de film, transcription, hésitations, marqueurs vocaux, les pistes montées, le mixage et les marqueurs, le son studio, puis les avis de Claude et les suggestions de coupe). Les réglages du son studio ne sont pas encore validés à l'oreille. Voir la [feuille de route](docs/superpowers/plans/2026-11-05-roadmap.fr.md).
 
 ## Ce qu'il fera
 
 - **Son studio** : réduction du bruit et de la réverb (DeepFilterNet 3, deux passages), puis passe-haut, EQ et compresseur sur chaque voix, et un seul gain commun pour que le mixage tombe à -16 LUFS et -1 dBTP.
 - **Blancs** : raccourcit à environ 0,4 s tout silence de plus de 1 s où toutes les pistes se taisent, avec un fondu.
-- **Hésitations** : retire les « euh » isolés qui ne cassent pas la phrase, signale les autres.
-- **Paroles qui se chevauchent** : pose un timecode chaque fois qu'une personne tente de parler par-dessus l'autre sans prendre la parole.
-- **Marqueurs vocaux** : repère les consignes dites à voix haute à Claude, un appel en début de phrase, « dis Claude » ou « Claude » suivi d'une virgule ou d'une pause (pour qu'un prénom comme « Claude Chabrol » ne compte pas), puis un verbe d'action, comme « Dis Claude, on va couper ce passage-là » ou « Claude, ajoute un extrait ici », et pose un marqueur ; la consigne reste dans l'audio, à couper à la main (`[markers] cut_instructions = true` la coupe).
+- **Hésitations** : retire les « euh » isolés qui ne cassent pas la phrase, signale les autres ; Claude peut garder celui dont la coupe casserait la phrase.
+- **Paroles qui se chevauchent** : pose un timecode chaque fois qu'une personne tente de parler par-dessus l'autre sans prendre la parole ; Claude écarte les relances et les rires.
+- **Marqueurs vocaux** : repère les consignes dites à voix haute à Claude, un appel en début de phrase, « dis Claude » ou « Claude » suivi d'une virgule ou d'une pause (pour qu'un prénom comme « Claude Chabrol » ne compte pas), puis un verbe d'action, comme « Dis Claude, on va couper ce passage-là » ou « Claude, ajoute un extrait ici », et pose un marqueur ; la consigne reste dans l'audio, à couper à la main (`[markers] cut_instructions = true` la coupe). Claude reconnaît aussi les consignes mal formulées ou mal transcrites.
 - **Extraits de film** : repère chaque passage diffusé pendant l'enregistrement, grâce à l'activité sur la piste film.
-- **Suggestions de coupe** : propose des passages à retirer, avec la raison (avec Claude).
+- **Suggestions de coupe** : Claude lit la transcription et pose un marqueur `Suggestion` là où il faudrait corriger ou retirer quelque chose (une coupe demandée en passant, une erreur puis sa correction, une relance, un faux départ, un spoiler, une digression, une réplique de film redite), avec sa confiance et la raison ; rien n'est coupé, tu écoutes et tu décides. Un marqueur `Theme song` se pose à la fin de la phrase d'ouverture.
 
 Le mode `--dry-run` écrit le rapport et les timecodes sans toucher à l'audio.
 
@@ -76,7 +76,7 @@ La commande écrit aussi, dans le même dossier :
 - `Episode 42.mix.wav` : le mixage stéréo, avec les marqueurs inscrits dedans ;
 - `Episode 42.markers.mid` : les marqueurs seuls, dans un fichier MIDI.
 
-Chaque marqueur porte seulement son type : `Requested cut`, `Clip to add`, `Film clip`, `Overlap`, ou `Hesitation` pour un « euh » qui n'a pas pu être coupé. Les raisons sont dans le fichier de montage.
+Chaque marqueur porte seulement son type : `Requested cut`, `Clip to add`, `Film clip`, `Overlap`, `Hesitation` pour un « euh » qui n'a pas pu être coupé, `Suggestion` et `Theme song` (de Claude). Les raisons sont dans le fichier de montage.
 
 Un épisode de 2 h 10 pèse environ 2,3 Go par piste. Le traitement du son demande en plus des copies en float de chaque piste, en plus des sorties (environ 11 Go de plus pour un épisode de 2 h 10 en stéréo float, soit environ 22 Go libres en tout) ; le programme vérifie d'abord la place libre sur le disque, et une erreur ne laisse aucun fichier à moitié écrit.
 
@@ -91,11 +91,20 @@ Chaque piste de voix passe deux fois par DeepFilterNet 3 (bruit et réverb court
 
 La section `### Sound` du fichier de montage donne la chaîne, le gain du film, le gain commun, ce que le limiteur lié a baissé (passages, secondes, baisse la plus forte), et le volume et le pic réel de chaque fichier avant et après. La section `[sound]` de la configuration la règle : `enabled`, `denoise` (`false` garde les seuls filtres ffmpeg), `filters` (la chaîne de filtres ffmpeg, à régler à l'oreille), `target_lufs` (-16,0) et `true_peak_db` (-1,0).
 
-À venir : les avis de Claude (M5).
-
 ## Claude, en option
 
 Tout le traitement du signal tourne en local avec des outils open source (ffmpeg, DeepFilterNet, Silero VAD, Whisper). Si [Claude Code](https://claude.com/claude-code) est installé et connecté (`claude auth login`), l'outil demande à Claude, par ton abonnement Claude et jamais par une clé d'API, de trancher là où une règle fixe échoue. Claude lit la transcription horodatée, jamais l'audio, et chacun de ses avis est journalisé dans le fichier de montage. Sans Claude Code, des règles fixes s'appliquent.
+
+Claude est interrogé tour à tour sur les « euh » que les règles couperaient, les chevauchements (pistes séparées seulement), les passages qui sont peut-être des consignes parlées, puis pour les suggestions de coupe (la transcription en tranches d'environ 15 minutes). La section `### Claude's opinions` du fichier de montage donne l'état (utilisé, non connecté, désactivé, arrêté après une erreur), les appels, le temps et les jetons par sorte de question, les tranches restées sans réponse si Claude s'est arrêté en route, et chaque avis avec son timecode et sa raison. Les réponses sont gardées dans `Episode 42/Episode 42.claude.json` : relancer ne redemande rien à Claude. `[claude] enabled = false` le désactive.
+
+### Apprendre des épisodes montés
+
+```bash
+pedit learn --raw brut.wav --edited "Episode 41 monté.wav"
+pedit learn --raw julien.wav --raw franck.wav --edited "Episode 41 monté.wav"
+```
+
+`pedit learn` transcrit un enregistrement brut et ton montage à la main, les compare mot à mot et garde chaque passage retiré (au moins 3 mots ou 1 s) comme exemple, avec les phrases autour. Les exemples vont dans `cut_examples.jsonl`, dans le dossier de données de l'utilisateur (hors du dépôt : ils contiennent les paroles des épisodes) ; réapprendre le même épisode remplace ses exemples. `run` montre ensuite à Claude tes exemples les plus récents pour que ses suggestions suivent ton goût, jamais ceux tirés du brut qu'il traite. `learn` ne demande rien à Claude.
 
 ## Prérequis
 
@@ -113,6 +122,7 @@ Tout le traitement du signal tourne en local avec des outils open source (ffmpeg
 | Plan du jalon 1 | [M1 plan](docs/superpowers/plans/2026-11-05-m1-foundations-analysis.md) | [plan M1](docs/superpowers/plans/2026-11-05-m1-foundations-analysis.fr.md) |
 | Plan du jalon 2 | [M2 plan](docs/superpowers/plans/2026-11-22-m2-transcription-markers.md) | [plan M2](docs/superpowers/plans/2026-11-22-m2-transcription-markers.fr.md) |
 | Plan du jalon 4 | [M4 plan](docs/superpowers/plans/2026-11-28-m4-studio-sound.md) | [plan M4](docs/superpowers/plans/2026-11-28-m4-studio-sound.fr.md) |
+| Plan du jalon 5 | [M5 plan](docs/superpowers/plans/2026-12-13-m5-claude-layer.md) | [plan M5](docs/superpowers/plans/2026-12-13-m5-claude-layer.fr.md) |
 | Journal des versions | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.fr.md](CHANGELOG.fr.md) |
 
 ## Contribuer
