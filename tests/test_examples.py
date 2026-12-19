@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 
@@ -181,3 +183,22 @@ def test_learn_saves_the_cuts(monkeypatch, tmp_path):
         )
         == 1
     )
+
+
+def test_unreadable_or_mistyped_examples_are_skipped(tmp_path):
+    good = {
+        "episode": "a",
+        "fingerprint": "f1",
+        "text": "t",
+        "before": "b",
+        "after": "c",
+        "duration_s": 1.5,
+        "added_on": "2026-12-01",
+    }
+    bad_type = {**good, "fingerprint": "f2", "added_on": None}
+    bad_bool = {**good, "fingerprint": "f3", "duration_s": True}
+    path = tmp_path / "ex.jsonl"
+    path.write_text("\n".join(json.dumps(d) for d in (bad_type, good, bad_bool)), "utf-8")
+    assert [e.fingerprint for e in load_examples(path)] == ["f1"]
+    path.write_bytes(b"\xff\xfe\x00{not utf-8\xc3\x28")
+    assert load_examples(path) == []

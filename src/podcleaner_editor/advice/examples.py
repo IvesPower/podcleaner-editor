@@ -91,15 +91,26 @@ def _read(path: Path) -> list[CutExample]:
     """The examples in file order; lines that cannot be read are skipped."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return []
     found = []
     for line in lines:
         try:
-            found.append(CutExample(**json.loads(line)))
+            example = CutExample(**json.loads(line))
         except (ValueError, TypeError):
             continue
+        if _well_typed(example):
+            found.append(example)
     return found
+
+
+def _well_typed(example: CutExample) -> bool:
+    """True when every field has the type that the rest of the code relies on."""
+    strings = (example.episode, example.fingerprint, example.text)
+    strings += (example.before, example.after, example.added_on)
+    duration = example.duration_s
+    number = isinstance(duration, (int, float)) and not isinstance(duration, bool)
+    return number and all(isinstance(value, str) for value in strings)
 
 
 def load_examples(path: Path, exclude: Collection[str] = ()) -> list[CutExample]:
