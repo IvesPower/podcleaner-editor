@@ -127,7 +127,7 @@ class ClaudeClient:
         try:
             answer, usage = self._call(system, prompt, schema)
         except _CliError as error:
-            self.status = f"Stopped after an error: {error}."
+            self.status = f"Stopped after an error: {str(error).rstrip('.')}."
             self.cli = None
             return None
         if not usage.seconds:

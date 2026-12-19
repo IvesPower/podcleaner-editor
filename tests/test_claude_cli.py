@@ -152,6 +152,13 @@ def test_first_error_stops_asking(runner, cause):
     assert len(calls) == 1
 
 
+def test_error_status_has_one_final_period():
+    reported = json.dumps({"is_error": True, "result": "Token expired. Log in again."})
+    client = ClaudeClient("claude", "m", runner=_runner(reported))
+    assert client.ask("x", "s", "p", SCHEMA) is None
+    assert client.status == "Stopped after an error: the CLI reported: Token expired. Log in again."
+
+
 def test_answers_are_cached(tmp_path):
     cache = tmp_path / "claude.json"
     ClaudeClient("claude", "m", cache_path=cache, runner=Recorder()).ask("x", "s", "p", SCHEMA)
