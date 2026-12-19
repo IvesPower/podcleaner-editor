@@ -1264,7 +1264,7 @@ class _KindRunner:
         self.kinds: list[str] = []
 
     def __call__(self, args, stdin, timeout):
-        system = args[args.index("--system-prompt") + 1]
+        system = Path(args[args.index("--system-prompt-file") + 1]).read_text("utf-8")
         kind = next(k for k, s in _SYSTEMS.items() if s == system)
         self.kinds.append(kind)
         answer = self.answers.get(kind, {"items": [], "passages": [], "opening_end": None})

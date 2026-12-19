@@ -57,7 +57,7 @@ class KindRunner:
         self.fail_first = fail_first
 
     def __call__(self, args, stdin, timeout):
-        kind = KINDS[args[args.index("--system-prompt") + 1]]
+        kind = KINDS[Path(args[args.index("--system-prompt-file") + 1]).read_text("utf-8")]
         self.kinds.append(kind)
         if self.fail_first and len(self.kinds) == 1:
             return subprocess.CompletedProcess(args, 1, stdout="", stderr="boom")
@@ -126,7 +126,24 @@ def test_advise_stops_after_an_error():
     assert filler.cut == FILLER.cut
     assert advice.events == [FILM, OVERLAP]
     assert advice.report.opinions == ()
-    assert advice.report.missing == ("suggestions, slice 1 of 1",)
+    assert advice.report.missing == (
+        "hesitations",
+        "overlaps",
+        "markers",
+        "suggestions, slice 1 of 1",
+    )
+
+
+def test_advise_lists_the_kinds_left_unasked_after_a_later_error():
+    class FailSecond(KindRunner):
+        def __call__(self, args, stdin, timeout):
+            if len(self.kinds) == 1:
+                self.kinds.append("failed")
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr="boom")
+            return super().__call__(args, stdin, timeout)
+
+    advice = _advise(SEPARATE, FailSecond())
+    assert advice.report.missing == ("overlaps", "markers", "suggestions, slice 1 of 1")
 
 
 def test_advise_with_claude_unavailable_asks_nothing():

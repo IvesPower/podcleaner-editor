@@ -16,7 +16,7 @@ from podcleaner_editor.config import Settings
 from podcleaner_editor.detect.fillers import Filler
 from podcleaner_editor.detect.markers import MarkerCandidate
 from podcleaner_editor.episode import Episode
-from podcleaner_editor.events import Event
+from podcleaner_editor.events import Event, EventType
 from podcleaner_editor.timeline import Interval
 
 
@@ -51,31 +51,41 @@ def advise(
     opinions: list[Opinion] = []
     missing: list[str] = []
 
+    # A kind with something to ask counts as missing when Claude stopped before or during it.
     if client.available:
         progress("Asking Claude about the hesitations…")
         fillers, found = judge_fillers(fillers, words, client)
         opinions += found
-    if client.available and episode.layout == "separate":
+    if available_at_start and not client.available and any(f.cut is not None for f in fillers):
+        missing.append("hesitations")
+    separate = episode.layout == "separate"
+    if client.available and separate:
         progress("Asking Claude about the overlaps…")
         events, found = sort_overlaps(events, words, client)
         opinions += found
+    if available_at_start and not client.available and separate:
+        if any(e.type is EventType.OVERLAP for e in events):
+            missing.append("overlaps")
     if client.available:
         progress("Asking Claude about possible spoken markers…")
         added, found = review_candidates(candidates, words, client)
         events += added
         opinions += found
+    if available_at_start and not client.available and candidates:
+        missing.append("markers")
     sentences = split_sentences(words)
     if client.available:
         progress("Asking Claude for suggestions…")
-        added, found, missing = suggestions.suggest_cuts(
+        added, found, slices = suggestions.suggest_cuts(
             sentences, film, examples, client, speakers=episode.layout == "separate"
         )
         events += added
         opinions += found
+        missing += slices
     elif available_at_start:
         # Claude stopped before the suggestions: every slice goes without an answer.
         parts = suggestions.slices(sentences)
-        missing = [
+        missing += [
             f"{suggestions.KIND}, slice {i} of {len(parts)}" for i in range(1, len(parts) + 1)
         ]
 
