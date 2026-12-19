@@ -62,6 +62,7 @@ Vad = Callable[[np.ndarray, Settings], list[Interval]]
 # Looked up at call time, so tests can replace it.
 make_claude_client = ClaudeClient.from_settings
 
+_NOTHING_TO_ASK = "Not asked: nothing was transcribed."
 _DOWNLOAD_NOTE = " (the Whisper model is downloaded on first use, about 1.6 GB)"
 _DENOISER_NOTE = " (the DeepFilterNet model is downloaded on first use)"
 # Room taken by a WAV header and its chunks, besides the samples.
@@ -176,14 +177,14 @@ def analyze(
     cache_path: Path | None = None,
     progress: Callable[[str], None] = lambda _: None,
     client: ClaudeClient | None = None,
-    examples: Sequence[CutExample] = (),
+    cut_examples: Sequence[CutExample] = (),
 ) -> AnalysisResult:
     """Finds the film clips, the hesitations, the spoken markers, the silences to shorten and
     (separate tracks) the overlaps.
 
     `transcriber` defaults to `make_transcriber`, created only when a track is not in the words
     cache at `cache_path` (`None`: no cache). With a `client`, Claude gives its opinion on what
-    the rules found before the cuts are decided, `examples` showing it what Julien cuts.
+    the rules found before the cuts are decided, `cut_examples` showing it what Julien cuts.
     """
     decode = decode or decode_mono_16k
     vad = vad or speech_intervals  # looked up at call time, so tests can replace it
@@ -247,7 +248,9 @@ def analyze(
     claude = None
     if client is not None:
         claude = ClaudeReport(client.status, {}, (), ())
-        if any(words.values()):  # without a transcript there is nothing to ask about
+        if client.available and not any(words.values()):
+            claude = ClaudeReport(_NOTHING_TO_ASK, {}, (), ())
+        elif client.available:
             candidates = [
                 candidate
                 for label, track_words in words.items()
@@ -262,7 +265,7 @@ def analyze(
                 events,
                 candidates,
                 clips,
-                examples,
+                cut_examples,
                 client,
                 settings,
                 progress,
@@ -605,7 +608,7 @@ def run(
         cache_path=cache_path,
         progress=progress,
         client=client,
-        examples=cut_examples,
+        cut_examples=cut_examples,
     )
     outputs: list[Path] = []
     sound = None

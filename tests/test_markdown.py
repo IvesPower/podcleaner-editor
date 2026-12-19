@@ -324,7 +324,7 @@ def test_claude_section():
         "| hesitations | 1 | 2 | 12.3 s | 900 | 0 |\n"
         "| suggestions | 3 | 0 | 60.0 s | 5000 | 40 |\n"
         "\n"
-        "Missing: suggestions, slice 2 of 3, suggestions, slice 3 of 3.\n"
+        "Missing: suggestions, slice 2 of 3; suggestions, slice 3 of 3.\n"
         "\n"
         "| Original | Final | Track | Question | Opinion | Reason |\n"
         "| --- | --- | --- | --- | --- | --- |\n"

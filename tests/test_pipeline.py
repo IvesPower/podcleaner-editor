@@ -11,6 +11,10 @@ from conftest import IdentityDenoiser
 from typer.testing import CliRunner
 
 from podcleaner_editor import pipeline
+from podcleaner_editor.advice import fillers as filler_advice
+from podcleaner_editor.advice import markers as marker_advice
+from podcleaner_editor.advice import overlaps as overlap_advice
+from podcleaner_editor.advice import suggestions as suggestion_advice
 from podcleaner_editor.advice.examples import CutExample, fingerprint, save_examples
 from podcleaner_editor.analysis.words import Word
 from podcleaner_editor.audio_io import ANALYSIS_RATE, decode_mono_16k
@@ -1212,16 +1216,115 @@ def test_one_denoise_pass_when_asked(tmp_path, monkeypatch):
     assert seen == ["julien.wav", "franck.wav"]
 
 
-def test_analyze_without_client_is_unchanged(quiet_film_files):
+def _claude_input(quiet_film_files):
+    """The generated episode of the Claude tests: a spoken marker, an "euh" and Franck's "oui"."""
     a, b, film = quiet_film_files
     episode = load_episode([a, b], film, "ep", SETTINGS)
     julien = [*_words(("bonjour", 16.0, 16.5)), *MARKER_AT_20, *_words(("euh", 40.0, 40.4))]
     fake = _FakeTranscriber({"julien": julien, "franck": _words(("oui", 51.0, 51.5))})
-    vad = _fake_vad({90: [I(15, 45)], 91: [I(50, 55)]})
-    before = _analyze(episode, fake, vad)
-    after = _analyze(episode, fake, vad, client=None, examples=())
-    assert after == before
-    assert after.claude is None
+    return episode, fake, _fake_vad({90: [I(15, 45)], 91: [I(50, 55)]})
+
+
+def test_analyze_without_client_is_unchanged(quiet_film_files):
+    episode, fake, vad = _claude_input(quiet_film_files)
+    result = _analyze(episode, fake, vad)
+    assert result.claude is None
+    [filler] = result.fillers
+    assert (filler.word.start, filler.cut, filler.flagged, filler.reason) == (
+        40.0,
+        I(39.95, 40.45),
+        True,
+        "Isolated hesitation",
+    )
+    assert [(e.type, e.start, e.end, e.track, e.source) for e in result.events] == [
+        (EventType.CUT_REQUEST, 20.0, 21.5, "Julien", "rule"),
+        (EventType.FILM_CLIP, 80.0, 85.0, "Film", "rule"),
+    ]
+    assert result.marker_cuts == ()
+    assert _pairs(result.silence_cuts.cuts) == [
+        (0.2, 14.8),
+        (45.2, 49.8),
+        (55.2, 79.8),
+        (85.2, 89.8),
+    ]
+
+    # A client that cannot answer changes nothing but the report.
+    client = ClaudeClient(None, "m", status="Claude Code is not installed.")
+    unavailable = _analyze(episode, fake, vad, client=client)
+    assert replace(unavailable, claude=None) == result
+    assert unavailable.claude.status == "Claude Code is not installed."
+    assert unavailable.claude.opinions == ()
+
+
+class _KindRunner:
+    """A fake Claude Code CLI answering by the kind of question, read from the system prompt."""
+
+    def __init__(self, answers: dict[str, dict]):
+        self.answers = answers
+        self.kinds: list[str] = []
+
+    def __call__(self, args, stdin, timeout):
+        system = args[args.index("--system-prompt") + 1]
+        kind = next(k for k, s in _SYSTEMS.items() if s == system)
+        self.kinds.append(kind)
+        answer = self.answers.get(kind, {"items": [], "passages": [], "opening_end": None})
+        out = json.dumps({"structured_output": answer, "usage": {}, "duration_ms": 10})
+        return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
+
+
+_SYSTEMS = {
+    filler_advice.KIND: filler_advice.SYSTEM,
+    overlap_advice.KIND: overlap_advice.SYSTEM,
+    marker_advice.KIND: marker_advice.SYSTEM,
+    suggestion_advice.KIND: suggestion_advice.SYSTEM,
+}
+
+
+def test_claude_opinions_reach_the_cuts_and_markers(quiet_film_files):
+    episode, fake, vad = _claude_input(quiet_film_files)
+    runner = _KindRunner(
+        {
+            "hesitations": {"items": [{"number": 1, "decision": "keep", "reason": "rhythm"}]},
+            "suggestions": {
+                "passages": [
+                    {
+                        "first": 1,
+                        "last": 1,
+                        "kind": "other",
+                        "confidence": "maybe",
+                        "reason": "dull",
+                    }
+                ],
+                "opening_end": None,
+            },
+        }
+    )
+    client = ClaudeClient("claude", "m", runner=runner)
+    result = _analyze(episode, fake, vad, client=client)
+
+    assert runner.kinds == ["hesitations", "suggestions"]  # no overlap, no candidate
+    [filler] = result.fillers
+    assert filler.cut is None and not filler.flagged
+    assert not any(c.start < 40.4 and 40.0 < c.end for c in result.cuts.cuts)
+    names = [m.name for m in pipeline.markers_of(result)]
+    assert "Hesitation" not in names
+    assert names.count("Suggestion") == 1
+    [suggestion] = [e for e in result.events if e.type == EventType.SUGGESTION]
+    assert (suggestion.start, suggestion.track, suggestion.source) == (16.0, "Julien", "claude")
+    assert result.claude.status == "Used."
+    assert [o.kind for o in result.claude.opinions] == ["suggestion", "hesitation"]
+
+
+def test_nothing_transcribed_asks_nothing(quiet_film_files):
+    a, b, film = quiet_film_files
+    episode = load_episode([a, b], film, "ep", SETTINGS)
+    runner = _KindRunner({})
+    client = ClaudeClient("claude", "m", runner=runner)
+    fake = _FakeTranscriber({})
+    result = _analyze(episode, fake, _fake_vad({90: [I(15, 45)], 91: [I(50, 55)]}), client=client)
+    assert runner.kinds == []
+    assert result.claude.status == "Not asked: nothing was transcribed."
+    assert result.claude.opinions == () and result.claude.usage == {}
 
 
 def test_claude_events_reach_the_markers(edit_files):

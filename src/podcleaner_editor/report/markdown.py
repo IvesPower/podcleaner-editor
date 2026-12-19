@@ -259,7 +259,7 @@ def _claude(result: AnalysisResult) -> list[str]:
             ]
             lines.append("| " + " | ".join(cells) + " |")
     if report.missing:
-        lines += ["", f"Missing: {', '.join(report.missing)}."]
+        lines += ["", f"Missing: {'; '.join(report.missing)}."]
     if report.opinions:
         lines += [
             "",
