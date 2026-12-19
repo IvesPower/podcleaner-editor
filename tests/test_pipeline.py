@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 from dataclasses import replace
@@ -10,8 +11,10 @@ from conftest import IdentityDenoiser
 from typer.testing import CliRunner
 
 from podcleaner_editor import pipeline
+from podcleaner_editor.advice.examples import CutExample, fingerprint, save_examples
 from podcleaner_editor.analysis.words import Word
 from podcleaner_editor.audio_io import ANALYSIS_RATE, decode_mono_16k
+from podcleaner_editor.claude_cli import ClaudeClient
 from podcleaner_editor.cli import app
 from podcleaner_editor.config import Settings
 from podcleaner_editor.cutmap import CutMap
@@ -1207,3 +1210,105 @@ def test_one_denoise_pass_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "denoise_file", denoise)
     _sound_run(tmp_path, monkeypatch, replace(SETTINGS, sound_denoise_passes=1))
     assert seen == ["julien.wav", "franck.wav"]
+
+
+def test_analyze_without_client_is_unchanged(quiet_film_files):
+    a, b, film = quiet_film_files
+    episode = load_episode([a, b], film, "ep", SETTINGS)
+    julien = [*_words(("bonjour", 16.0, 16.5)), *MARKER_AT_20, *_words(("euh", 40.0, 40.4))]
+    fake = _FakeTranscriber({"julien": julien, "franck": _words(("oui", 51.0, 51.5))})
+    vad = _fake_vad({90: [I(15, 45)], 91: [I(50, 55)]})
+    before = _analyze(episode, fake, vad)
+    after = _analyze(episode, fake, vad, client=None, examples=())
+    assert after == before
+    assert after.claude is None
+
+
+def test_claude_events_reach_the_markers(edit_files):
+    a, b, film = edit_files
+    episode = load_episode([a, b], film, "ep", SETTINGS)
+    events = [
+        Event(EventType.THEME_SONG, 1.0, 1.0, "Julien", "Claude: opening", source="claude"),
+        Event(EventType.SUGGESTION, 5.0, 6.0, "Franck", "Claude: off topic", source="claude"),
+    ]
+    result = AnalysisResult(episode, events, CutMap(()), True)
+    assert pipeline.markers_of(result) == [Marker(1.0, "Theme song"), Marker(5.0, "Suggestion")]
+
+
+class _ClaudeRunner:
+    """A fake Claude Code CLI: an empty answer to every question, each prompt remembered."""
+
+    def __init__(self):
+        self.prompts: list[str] = []
+
+    def __call__(self, args, stdin, timeout):
+        self.prompts.append(stdin)
+        answer = {"items": [], "passages": [], "opening_end": None}
+        out = json.dumps({"structured_output": answer, "usage": {}, "duration_ms": 10})
+        return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
+
+
+def _claude_run(tmp_path, monkeypatch, runner, examples=()):
+    """A dry run of one mixed voice with words, Claude answering through `runner`."""
+    voice = _voice(tmp_path / "julien.wav", 50)
+    film = _film(tmp_path / "film.wav", 50, (0, 0), sr=RATE)
+    words = [
+        *_words(("bonjour.", 16.0, 16.5)),
+        *MARKER_AT_20,
+        *_words(("alors", 29.0, 29.5), ("euh", 30.0, 30.4), ("bon.", 31.0, 31.4)),
+    ]
+    fake = _FakeTranscriber({"julien": words})
+    monkeypatch.setattr(pipeline, "make_transcriber", lambda settings: fake)
+    monkeypatch.setattr(pipeline, "decode_mono_16k", fake.decode)
+    monkeypatch.setattr(pipeline, "speech_intervals", lambda samples, settings: [I(15, 45)])
+    monkeypatch.setattr(
+        pipeline,
+        "make_claude_client",
+        lambda settings, path: ClaudeClient("claude", "m", cache_path=path, runner=runner),
+    )
+    store = tmp_path / "data" / "cut_examples.jsonl"
+    save_examples(store, list(examples))
+    monkeypatch.setattr(pipeline.examples, "examples_path", lambda: store)
+    settings = replace(SETTINGS, passage_gap_s=20.0)
+    out = tmp_path / "out"
+    episode = load_episode([voice], film, "ep", settings)
+    pipeline.run(episode, settings, out, dry_run=True)
+    return voice, out
+
+
+def _example(fp: str, text: str) -> CutExample:
+    return CutExample("old", fp, text, "before", "after", 2.0, "2026-12-01")
+
+
+def test_run_excludes_the_episode_examples(tmp_path, monkeypatch):
+    voice = _voice(tmp_path / "julien.wav", 50)
+    own = _example(fingerprint(voice), "this episode cut")
+    other = _example("other.wav:1:abc", "another episode cut")
+    runner = _ClaudeRunner()
+    _claude_run(tmp_path, monkeypatch, runner, [own, other])
+    [suggestions] = [p for p in runner.prompts if "Slice 1 of 1" in p]
+    assert "another episode cut" in suggestions
+    assert "this episode cut" not in suggestions
+
+
+def test_second_run_asks_nothing(tmp_path, monkeypatch):
+    runner = _ClaudeRunner()
+    _, out = _claude_run(tmp_path, monkeypatch, runner)
+    asked = len(runner.prompts)
+    assert asked > 0
+    assert (out / "ep.claude.json").is_file()
+    _claude_run(tmp_path, monkeypatch, runner)
+    assert len(runner.prompts) == asked
+    text = (out / "ep.edit.md").read_text(encoding="utf-8")
+    section = text.split("### Claude's opinions\n\n", 1)[1]
+    assert section.startswith("Used.\n")
+    assert "| Question | Calls | From cache | Time | Input tokens | Output tokens |" in section
+
+
+def test_run_without_claude_says_why(edit_files, tmp_path, monkeypatch):
+    a, b, film = edit_files
+    monkeypatch.setattr(pipeline, "speech_intervals", _fake_vad({30: [I(2, 8)], 31: [I(12, 16)]}))
+    out = tmp_path / "out"
+    pipeline.run(load_episode([a, b], film, "ep", SETTINGS), SETTINGS, out, dry_run=True)
+    text = (out / "ep.edit.md").read_text(encoding="utf-8")
+    assert text.endswith("### Claude's opinions\n\nTurned off for the tests.\n")

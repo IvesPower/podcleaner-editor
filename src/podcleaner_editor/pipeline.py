@@ -15,6 +15,9 @@ from platformdirs import user_cache_dir
 
 from podcleaner_editor import __version__
 from podcleaner_editor.advice import examples
+from podcleaner_editor.advice.examples import CutExample
+from podcleaner_editor.advice.report import ClaudeReport
+from podcleaner_editor.advice.stage import advise
 from podcleaner_editor.analysis.activity import loud_intervals, noise_floor_db, own_speech
 from podcleaner_editor.analysis.film import film_activity, film_clips
 from podcleaner_editor.analysis.gate import gate_open
@@ -28,10 +31,11 @@ from podcleaner_editor.analysis.vad import speech_intervals
 from podcleaner_editor.analysis.words import Word, keep_own_words, speech_passages
 from podcleaner_editor.analysis.words_cache import cache_key, load_words, save_words
 from podcleaner_editor.audio_io import ANALYSIS_RATE, decode_mono_16k, frame_levels
+from podcleaner_editor.claude_cli import ClaudeClient
 from podcleaner_editor.config import Settings
 from podcleaner_editor.cutmap import CutMap
 from podcleaner_editor.detect.fillers import INSIDE_INSTRUCTION, Filler, find_fillers
-from podcleaner_editor.detect.markers import find_markers
+from podcleaner_editor.detect.markers import find_marker_candidates, find_markers
 from podcleaner_editor.detect.overlaps import find_overlap_attempts
 from podcleaner_editor.detect.silences import find_silence_cuts
 from podcleaner_editor.episode import Episode
@@ -54,6 +58,9 @@ from podcleaner_editor.timeline import Interval, subtract, union
 
 Decoder = Callable[[Path], np.ndarray]
 Vad = Callable[[np.ndarray, Settings], list[Interval]]
+
+# Looked up at call time, so tests can replace it.
+make_claude_client = ClaudeClient.from_settings
 
 _DOWNLOAD_NOTE = " (the Whisper model is downloaded on first use, about 1.6 GB)"
 _DENOISER_NOTE = " (the DeepFilterNet model is downloaded on first use)"
@@ -168,12 +175,15 @@ def analyze(
     transcriber: Transcriber | None = None,
     cache_path: Path | None = None,
     progress: Callable[[str], None] = lambda _: None,
+    client: ClaudeClient | None = None,
+    examples: Sequence[CutExample] = (),
 ) -> AnalysisResult:
     """Finds the film clips, the hesitations, the spoken markers, the silences to shorten and
     (separate tracks) the overlaps.
 
     `transcriber` defaults to `make_transcriber`, created only when a track is not in the words
-    cache at `cache_path` (`None`: no cache).
+    cache at `cache_path` (`None`: no cache). With a `client`, Claude gives its opinion on what
+    the rules found before the cuts are decided, `examples` showing it what Julien cuts.
     """
     decode = decode or decode_mono_16k
     vad = vad or speech_intervals  # looked up at call time, so tests can replace it
@@ -225,14 +235,39 @@ def analyze(
 
     progress("Looking for hesitations and spoken markers…")
     fillers = find_fillers(words, other, clips, levels, settings)
-    markers = [
-        marker
+    by_track = {
+        label: find_markers(track_words, label, other[label], clips, levels[label], settings)
         for label, track_words in words.items()
-        for marker in find_markers(track_words, label, other[label], clips, levels[label], settings)
-    ]
+    }
+    markers = [marker for found in by_track.values() for marker in found]
     events += [m.event for m in markers]
     marker_cuts = [m.cut for m in markers if m.cut is not None]
     fillers = _outside_instructions(fillers, marker_cuts)
+
+    claude = None
+    if client is not None:
+        claude = ClaudeReport(client.status, {}, (), ())
+        if any(words.values()):  # without a transcript there is nothing to ask about
+            candidates = [
+                candidate
+                for label, track_words in words.items()
+                for candidate in find_marker_candidates(
+                    track_words, label, by_track[label], settings
+                )
+            ]
+            advice = advise(
+                episode,
+                words,
+                fillers,
+                events,
+                candidates,
+                clips,
+                examples,
+                client,
+                settings,
+                progress,
+            )
+            fillers, events, claude = advice.fillers, advice.events, advice.report
     speech_cuts = [*(f.cut for f in fillers if f.cut is not None), *marker_cuts]
 
     progress("Looking for long silences…")
@@ -261,6 +296,7 @@ def analyze(
         marker_cuts=tuple(sorted(marker_cuts)),
         transcription=transcription,
         gates=gates,
+        claude=claude,
     )
 
 
@@ -558,7 +594,19 @@ def run(
             rate = check_renderable([t.info.path for t in episode.tracks])
         except (OSError, sf.SoundFileError) as exc:
             raise EditorError(f"Could not open the tracks: {exc}") from exc
-    result = analyze(episode, settings, cache_path=cache_path, progress=progress)
+    client = make_claude_client(settings, out_dir / f"{episode.name}.claude.json")
+    cut_examples: list[CutExample] = []
+    if client.available:
+        own = {examples.fingerprint(t.info.path) for t in episode.voices}
+        cut_examples = examples.load_examples(examples.examples_path(), exclude=own)
+    result = analyze(
+        episode,
+        settings,
+        cache_path=cache_path,
+        progress=progress,
+        client=client,
+        examples=cut_examples,
+    )
     outputs: list[Path] = []
     sound = None
     if rate is not None and settings.sound_enabled:

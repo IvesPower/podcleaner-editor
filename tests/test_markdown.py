@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from podcleaner_editor.advice.report import ClaudeReport, Opinion, Usage
 from podcleaner_editor.analysis.transcribe import TranscriptionInfo
 from podcleaner_editor.analysis.words import Word
 from podcleaner_editor.audio_io import AudioInfo
@@ -292,3 +293,51 @@ def test_sound_section_limiter_sentence(report, sentence):
 def test_sound_section_when_not_processed():
     text = render_edit_file(AnalysisResult(SEPARATE, [], CutMap(()), False), "0.1.0", DAY)
     assert "### Sound\n\nNot processed: [sound] enabled = false.\n" in text
+
+
+def _render_claude(report: ClaudeReport | None) -> str:
+    result = AnalysisResult(
+        SEPARATE, [], CutMap((I(1.0, 3.0),)), True, transcription=INFO, claude=report
+    )
+    return render_edit_file(result, "0.1.0", DAY)
+
+
+def test_claude_section():
+    report = ClaudeReport(
+        "Stopped after an error: the CLI timed out after 300 s.",
+        {
+            "hesitations": Usage(calls=1, cached=2, seconds=12.34, input_tokens=900),
+            "suggestions": Usage(calls=3, seconds=60.0, input_tokens=5000, output_tokens=40),
+        },
+        (
+            Opinion("hesitation", 4.0, 4.4, "Julien", "keep", "carries | rhythm"),
+            Opinion("suggestion", 10.0, 12.0, "Franck", "mistake, sure", "Wrong film"),
+        ),
+        ("suggestions, slice 2 of 3", "suggestions, slice 3 of 3"),
+    )
+    section = _render_claude(report).split("### Claude's opinions\n\n", 1)[1]
+    assert section == (
+        "Stopped after an error: the CLI timed out after 300 s.\n"
+        "\n"
+        "| Question | Calls | From cache | Time | Input tokens | Output tokens |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        "| hesitations | 1 | 2 | 12.3 s | 900 | 0 |\n"
+        "| suggestions | 3 | 0 | 60.0 s | 5000 | 40 |\n"
+        "\n"
+        "Missing: suggestions, slice 2 of 3, suggestions, slice 3 of 3.\n"
+        "\n"
+        "| Original | Final | Track | Question | Opinion | Reason |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        "| 00:00:04.000 | 00:00:02.000 | Julien | hesitation | keep | carries \\| rhythm |\n"
+        "| 00:00:10.000 | 00:00:08.000 | Franck | suggestion | mistake, sure | Wrong film |\n"
+    )
+
+
+def test_claude_section_status_only():
+    report = ClaudeReport("Claude Code is not installed.", {}, (), ())
+    assert _render_claude(report).endswith(
+        "### Claude's opinions\n\nClaude Code is not installed.\n"
+    )
+    assert _render_claude(None).endswith(
+        "### Claude's opinions\n\nNone: processed without Claude.\n"
+    )
