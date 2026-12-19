@@ -1255,6 +1255,11 @@ def test_analyze_without_client_is_unchanged(quiet_film_files):
     assert unavailable.claude.status == "Claude Code is not installed."
     assert unavailable.claude.opinions == ()
 
+    # The terminal says when Claude was skipped or stopped.
+    steps: list[str] = []
+    _analyze(episode, fake, vad, client=client, progress=steps.append)
+    assert "Claude: Claude Code is not installed." in steps
+
 
 class _KindRunner:
     """A fake Claude Code CLI answering by the kind of question, read from the system prompt."""

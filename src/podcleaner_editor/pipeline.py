@@ -271,6 +271,8 @@ def analyze(
                 progress,
             )
             fillers, events, claude = advice.fillers, advice.events, advice.report
+        if claude.status != "Used.":
+            progress(f"Claude: {claude.status}")
     speech_cuts = [*(f.cut for f in fillers if f.cut is not None), *marker_cuts]
 
     progress("Looking for long silences…")
