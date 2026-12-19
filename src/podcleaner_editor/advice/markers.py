@@ -19,7 +19,7 @@ SYSTEM = (
     "numbered passage (its words are numbered), say whether it is a cut request "
     "('cut_request'), a clip to add ('clip_to_add') or not an instruction ('none', for example "
     "a person named Claude). For an instruction, give the number of its first and last word. "
-    "Give one short reason each."
+    "Give one short reason each, in English."
 )
 
 SCHEMA = {

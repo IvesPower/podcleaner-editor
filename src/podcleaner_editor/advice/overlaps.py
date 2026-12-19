@@ -15,7 +15,7 @@ SYSTEM = (
     "You are the editor of a French podcast. In each numbered case, someone tries to speak "
     "while the other person holds the floor. Answer 'attempt' when they really try to take the "
     "floor, 'backchannel' for a backchannel, an agreement ('oui', 'mmh', 'ouais') or a laugh. "
-    "Give one short reason each."
+    "Give one short reason each, in English."
 )
 
 SCHEMA = {

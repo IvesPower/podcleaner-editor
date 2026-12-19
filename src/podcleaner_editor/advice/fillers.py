@@ -15,7 +15,7 @@ KIND = "hesitations"
 SYSTEM = (
     "You are the editor of a French podcast. For each numbered hesitation (the 'euh' is in "
     "brackets), say whether cutting it keeps the sentence natural ('cut') or whether it "
-    "carries meaning or rhythm ('keep'). Give one short reason each."
+    "carries meaning or rhythm ('keep'). Give one short reason each, in English."
 )
 
 SCHEMA = {
