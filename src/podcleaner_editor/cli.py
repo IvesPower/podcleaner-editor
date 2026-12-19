@@ -5,6 +5,7 @@ from typing import Annotated
 import typer
 
 from podcleaner_editor import __version__, banner, config, pipeline, prog_name
+from podcleaner_editor.advice import examples
 from podcleaner_editor.audio_io import require_ffmpeg
 from podcleaner_editor.episode import load_episode
 from podcleaner_editor.errors import EditorError
@@ -143,6 +144,31 @@ def run_command(
         )
     for path in pipeline.run(ep, settings, out_dir, dry_run=dry_run, progress=typer.echo):
         typer.echo(f"Written: {path}")
+
+
+@app.command("learn")
+def learn_command(
+    ctx: typer.Context,
+    raw: Annotated[
+        list[Path],
+        typer.Option("--raw", help="Raw voice recording (WAV). Twice: one file per voice."),
+    ],
+    edited: Annotated[Path, typer.Option("--edited", help="The episode as Julien edited it.")],
+    name: Annotated[
+        str | None, typer.Option("--name", help="Episode name (else the edit's file name).")
+    ] = None,
+    config_path: ConfigOption = None,
+) -> None:
+    """Learn what gets cut by comparing a raw recording with its hand edit."""
+    banner.show(ctx)
+    settings = config.load_settings(config.resolve_config_path(config_path))
+    require_ffmpeg()
+    for path in [*raw, edited]:
+        if not path.is_file():
+            raise EditorError(f"File not found: {path}")
+    episode_name = name or edited.stem
+    count = pipeline.learn(raw, edited, episode_name, settings, progress=typer.echo)
+    typer.echo(f"Learned {count} cut examples from {episode_name} ({examples.examples_path()}).")
 
 
 @app.command()

@@ -11,8 +11,13 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from platformdirs import user_cache_dir
 
 from podcleaner_editor import __version__
+from podcleaner_editor.advice import examples
+from podcleaner_editor.advice.examples import CutExample
+from podcleaner_editor.advice.report import ClaudeReport
+from podcleaner_editor.advice.stage import advise
 from podcleaner_editor.analysis.activity import loud_intervals, noise_floor_db, own_speech
 from podcleaner_editor.analysis.film import film_activity, film_clips
 from podcleaner_editor.analysis.gate import gate_open
@@ -26,10 +31,11 @@ from podcleaner_editor.analysis.vad import speech_intervals
 from podcleaner_editor.analysis.words import Word, keep_own_words, speech_passages
 from podcleaner_editor.analysis.words_cache import cache_key, load_words, save_words
 from podcleaner_editor.audio_io import ANALYSIS_RATE, decode_mono_16k, frame_levels
+from podcleaner_editor.claude_cli import ClaudeClient
 from podcleaner_editor.config import Settings
 from podcleaner_editor.cutmap import CutMap
 from podcleaner_editor.detect.fillers import INSIDE_INSTRUCTION, Filler, find_fillers
-from podcleaner_editor.detect.markers import find_markers
+from podcleaner_editor.detect.markers import find_marker_candidates, find_markers
 from podcleaner_editor.detect.overlaps import find_overlap_attempts
 from podcleaner_editor.detect.silences import find_silence_cuts
 from podcleaner_editor.episode import Episode
@@ -53,6 +59,10 @@ from podcleaner_editor.timeline import Interval, subtract, union
 Decoder = Callable[[Path], np.ndarray]
 Vad = Callable[[np.ndarray, Settings], list[Interval]]
 
+# Looked up at call time, so tests can replace it.
+make_claude_client = ClaudeClient.from_settings
+
+_NOTHING_TO_ASK = "Not asked: nothing was transcribed."
 _DOWNLOAD_NOTE = " (the Whisper model is downloaded on first use, about 1.6 GB)"
 _DENOISER_NOTE = " (the DeepFilterNet model is downloaded on first use)"
 # Room taken by a WAV header and its chunks, besides the samples.
@@ -166,12 +176,15 @@ def analyze(
     transcriber: Transcriber | None = None,
     cache_path: Path | None = None,
     progress: Callable[[str], None] = lambda _: None,
+    client: ClaudeClient | None = None,
+    cut_examples: Sequence[CutExample] = (),
 ) -> AnalysisResult:
     """Finds the film clips, the hesitations, the spoken markers, the silences to shorten and
     (separate tracks) the overlaps.
 
     `transcriber` defaults to `make_transcriber`, created only when a track is not in the words
-    cache at `cache_path` (`None`: no cache).
+    cache at `cache_path` (`None`: no cache). With a `client`, Claude gives its opinion on what
+    the rules found before the cuts are decided, `cut_examples` showing it what Julien cuts.
     """
     decode = decode or decode_mono_16k
     vad = vad or speech_intervals  # looked up at call time, so tests can replace it
@@ -223,14 +236,43 @@ def analyze(
 
     progress("Looking for hesitations and spoken markers…")
     fillers = find_fillers(words, other, clips, levels, settings)
-    markers = [
-        marker
+    by_track = {
+        label: find_markers(track_words, label, other[label], clips, levels[label], settings)
         for label, track_words in words.items()
-        for marker in find_markers(track_words, label, other[label], clips, levels[label], settings)
-    ]
+    }
+    markers = [marker for found in by_track.values() for marker in found]
     events += [m.event for m in markers]
     marker_cuts = [m.cut for m in markers if m.cut is not None]
     fillers = _outside_instructions(fillers, marker_cuts)
+
+    claude = None
+    if client is not None:
+        claude = ClaudeReport(client.status, {}, (), ())
+        if client.available and not any(words.values()):
+            claude = ClaudeReport(_NOTHING_TO_ASK, {}, (), ())
+        elif client.available:
+            candidates = [
+                candidate
+                for label, track_words in words.items()
+                for candidate in find_marker_candidates(
+                    track_words, label, by_track[label], settings
+                )
+            ]
+            advice = advise(
+                episode,
+                words,
+                fillers,
+                events,
+                candidates,
+                clips,
+                cut_examples,
+                client,
+                settings,
+                progress,
+            )
+            fillers, events, claude = advice.fillers, advice.events, advice.report
+        if claude.status != "Used.":
+            progress(f"Claude: {claude.status}")
     speech_cuts = [*(f.cut for f in fillers if f.cut is not None), *marker_cuts]
 
     progress("Looking for long silences…")
@@ -259,6 +301,7 @@ def analyze(
         marker_cuts=tuple(sorted(marker_cuts)),
         transcription=transcription,
         gates=gates,
+        claude=claude,
     )
 
 
@@ -275,7 +318,7 @@ def markers_of(result: AnalysisResult) -> list[Marker]:
     markers += [
         Marker(max(0.0, cuts.to_final(f.word.start)), HESITATION_MARKER)
         for f in result.fillers
-        if f.cut is None
+        if f.cut is None and f.flagged
     ]
     return sorted(markers, key=lambda m: m.time_s)
 
@@ -556,7 +599,19 @@ def run(
             rate = check_renderable([t.info.path for t in episode.tracks])
         except (OSError, sf.SoundFileError) as exc:
             raise EditorError(f"Could not open the tracks: {exc}") from exc
-    result = analyze(episode, settings, cache_path=cache_path, progress=progress)
+    client = make_claude_client(settings, out_dir / f"{episode.name}.claude.json")
+    cut_examples: list[CutExample] = []
+    if client.available:
+        own = {examples.fingerprint(t.info.path) for t in episode.voices}
+        cut_examples = examples.load_examples(examples.examples_path(), exclude=own)
+    result = analyze(
+        episode,
+        settings,
+        cache_path=cache_path,
+        progress=progress,
+        client=client,
+        cut_examples=cut_examples,
+    )
     outputs: list[Path] = []
     sound = None
     if rate is not None and settings.sound_enabled:
@@ -570,3 +625,71 @@ def run(
     except OSError as exc:
         raise EditorError(f"Could not write to {out_dir}: {exc}") from exc
     return [path, *outputs]
+
+
+_MIN_ALIGNED = 0.5
+
+
+def _whole_words(
+    path: Path,
+    settings: Settings,
+    transcriber: Transcriber | None,
+    cache_dir: Path,
+    progress: Callable[[str], None],
+) -> tuple[list[Word], Transcriber | None]:
+    """The words of a whole file (speech found by the VAD, then transcribed), cached."""
+    progress(f"Transcribing {path.name}…" + ("" if transcriber else _DOWNLOAD_NOTE))
+    samples = decode_mono_16k(path)
+    duration = len(samples) / ANALYSIS_RATE
+    speech = speech_intervals(samples, settings)
+    passages = [
+        p
+        for p in speech_passages(speech, duration, settings.passage_gap_s, settings.passage_pad_s)
+        if p.duration > 0
+    ]
+    if not passages:
+        return [], transcriber
+    cache_path = cache_dir / f"{path.stem}.{examples.fingerprint(path).split(':')[-1]}.json"
+    key = cache_key(path, passages, settings)
+    found = load_words(cache_path, "whole", key)
+    if found is not None:
+        return found, transcriber
+    transcriber = transcriber or make_transcriber(settings)
+    heard = transcribe_passages(samples, passages, transcriber)
+    try:
+        save_words(cache_path, "whole", key, heard)
+    except OSError as exc:
+        raise EditorError(f"Could not write to {cache_path.parent}: {exc}") from exc
+    return heard, transcriber
+
+
+def learn(
+    raw: Sequence[Path],
+    edited: Path,
+    name: str,
+    settings: Settings,
+    *,
+    transcriber: Transcriber | None = None,
+    progress: Callable[[str], None] = lambda _: None,
+) -> int:
+    """Compares the raw voices with the edit, saves what was removed as cut examples.
+
+    Returns the number of examples saved for this recording.
+    """
+    cache_dir = Path(user_cache_dir("podcleaner-editor")) / "learn"
+    raw_words: list[Word] = []
+    for path in raw:
+        heard, transcriber = _whole_words(path, settings, transcriber, cache_dir, progress)
+        raw_words += heard
+    raw_words.sort(key=lambda w: w.start)
+    edit_words, transcriber = _whole_words(edited, settings, transcriber, cache_dir, progress)
+    found, share = examples.compare(
+        raw_words, edit_words, name, examples.fingerprint(raw[0]), date.today().isoformat()
+    )
+    if share < _MIN_ALIGNED:
+        raise EditorError(
+            "The edit does not match the raw: "
+            f"only {round(share * 100)}% of its words were found in it."
+        )
+    examples.save_examples(examples.examples_path(), found)
+    return len(found)

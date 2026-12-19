@@ -4,7 +4,7 @@ import numpy as np
 
 from podcleaner_editor.analysis.words import Word
 from podcleaner_editor.config import Settings
-from podcleaner_editor.detect.markers import find_markers
+from podcleaner_editor.detect.markers import find_marker_candidates, find_markers
 from podcleaner_editor.events import EventType
 from podcleaner_editor.timeline import Interval as I
 
@@ -173,3 +173,26 @@ def test_instruction_kept_in_audio_by_default():
     assert m.event.type == EventType.CUT_REQUEST
     assert m.cut is None
     assert m.event.reason == 'Spoken instruction: "Dis Claude, on va couper ce passage -là."'
+
+
+# The loose rule: what Claude is shown when the strict rule found nothing.
+
+
+def _candidates(text, settings=SETTINGS):
+    words = _words(text)
+    kept = find_markers(words, "Julien", [], [], QUIET, settings)
+    return words, find_marker_candidates(words, "Julien", kept, settings)
+
+
+def test_loose_rule_finds_what_the_strict_rule_misses():
+    words, [c] = _candidates("alors Claude on va couper ce passage")
+    assert (c.track, c.first, c.last) == ("Julien", 1, 6)
+    _, [c] = _candidates("dis Clode, supprime ça")
+    assert (c.first, c.last) == (0, 3)
+    assert _candidates("Claude Chabrol a tourné")[1] == []
+    assert _candidates("/ Dis Claude, on va couper ce passage-là.")[1] == []
+
+
+def test_loose_candidate_stops_at_the_sentence_end():
+    _, [c] = _candidates("alors Claude on coupe ça. Et puis voilà")
+    assert (c.first, c.last) == (1, 4)

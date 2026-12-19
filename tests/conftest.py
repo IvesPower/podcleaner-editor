@@ -63,3 +63,14 @@ def _no_deepfilternet(request, monkeypatch):
     """Fast tests never load DeepFilterNet: the default denoiser leaves the audio as it is."""
     if request.node.get_closest_marker("slow") is None:
         monkeypatch.setattr(pipeline, "make_denoiser", IdentityDenoiser)
+
+
+@pytest.fixture(autouse=True)
+def _no_claude(monkeypatch):
+    """No test ever reaches the real Claude Code CLI: by default, runs go without Claude."""
+    from podcleaner_editor.claude_cli import ClaudeClient
+
+    def turned_off(settings, cache_path):
+        return ClaudeClient(None, settings.claude_model, status="Turned off for the tests.")
+
+    monkeypatch.setattr(pipeline, "make_claude_client", turned_off)

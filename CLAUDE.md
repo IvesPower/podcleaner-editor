@@ -1,14 +1,14 @@
 # podcleaner-editor
 
-CLI Python qui fait le travail répétitif du montage d'un épisode de podcast : son studio, blancs, hésitations, chevauchements, marqueurs vocaux, extraits de film, et un fichier de montage avec les timecodes pour Logic Pro. Remplace Auphonic.
+CLI Python qui fait le travail répétitif du montage d'un épisode de podcast : son studio, blancs, hésitations, chevauchements, marqueurs vocaux, extraits de film, suggestions de coupe de Claude, et un fichier de montage avec les timecodes pour Logic Pro. Remplace Auphonic.
 
 - Cahier des charges : `docs/spec.fr.md` (original, fait foi) · `docs/spec.md` (anglais)
 - Feuille de route : `docs/superpowers/plans/2026-11-05-roadmap.fr.md` (et `.md` en anglais)
-- Plan du jalon en cours : `docs/superpowers/plans/2026-11-28-m4-studio-sound.fr.md` (et `.md` en anglais), conception : `docs/superpowers/specs/2026-11-28-m4-studio-sound-design.fr.md`
+- Plan du dernier jalon : `docs/superpowers/plans/2026-12-13-m5-claude-layer.fr.md` (et `.md` en anglais), conception : `docs/superpowers/specs/2026-12-13-m5-claude-layer-design.fr.md`
 
 ## Commandes
 
-La CLI fait `init`, `config`, `run` et `version` ; `run` sans `--dry-run` écrit les pistes montées, le mixage et les marqueurs (jalon M3) et le son studio des voix (jalon M4 : DeepFilterNet 3, filtres ffmpeg, film mis au niveau des voix, gain commun et limiteur lié) ; `--dry-run` ne traite pas le son. Python 3.11 seulement.
+La CLI fait `init`, `config`, `run`, `learn` et `version` ; `run` sans `--dry-run` écrit les pistes montées, le mixage et les marqueurs (jalon M3) et le son studio des voix (jalon M4 : DeepFilterNet 3, filtres ffmpeg, film mis au niveau des voix, gain commun et limiteur lié) ; `--dry-run` ne traite pas le son. `run` demande l'avis de Claude, aussi avec `--dry-run` (jalon M5) ; `learn --raw <brut> --edited <montage>` apprend les coupes d'un épisode monté à la main. Python 3.11 seulement.
 
 ```bash
 # Essai sur l'enregistrement de test (samples/pedit, lien local hors git)
@@ -55,13 +55,15 @@ Le hook `.claude/hooks/python_checks.py` lance Ruff et les tests rapides après 
 | Sorties | Pistes coupées aux mêmes endroits à l'échantillon près avec fondu enchaîné de 30 ms à chaque raccord (`<nom>.<voix>.wav`, `<nom>.film.wav`), mixage stéréo `<nom>.mix.wav` (somme des pistes écrites, en float, avant l'écrêtage des pistes en entiers), un seul fichier de montage `.md` (Timecodes + Report), marqueurs MIDI (`<nom>.markers.mid`) et dans le WAV du mixage ; écriture sous nom temporaire puis renommage, place disque vérifiée |
 | Porte | Sur chaque piste de voix (pas le film), comme Strip Silence de Logic : -30 dB, 0,5 s, attaque 10 ms, relâchement 0,1 s (`[gate]`), décidée sur le niveau avec le test de repisse, calculée par `analyze()` ; valeurs non encore validées à l'oreille |
 | Analyses | Toujours sur l'audio original ; la carte des coupes recale les timecodes sur le final |
+| Avis de Claude | Pendant l'analyse, une sorte de question à la fois, par lots : « euh » à garder, chevauchements à écarter (pistes séparées), consignes parlées manquées par les règles, puis suggestions de coupe (transcription en tranches de ~15 min qui se chevauchent de ~1 min) ; une suggestion est un marqueur `Suggestion` (sorte, confiance `sure`/`maybe`, raison), jamais une coupe ; marqueur `Theme song` à la fin de la phrase d'ouverture ; réponses gardées dans `<nom>.claude.json` ; si Claude s'arrête en route, les tranches reçues restent et le rapport dit lesquelles manquent ; section `### Claude's opinions` (état, appels, temps, jetons, avis) ; réglages du son par Claude pas encore faits (après l'écoute de M4) |
+| Exemples de coupes | `pedit learn` compare le brut et le montage de Julien mot à mot ; un passage retiré d'au moins 3 mots ou 1 s devient un exemple, dans `platformdirs.user_data_dir("podcleaner-editor")/cut_examples.jsonl` (hors du dépôt) ; `run` ne montre jamais à Claude les exemples tirés du brut qu'il traite (empreinte du fichier) |
 | `--dry-run` | Rapport et timecodes, aucun audio écrit |
 
 ## Interface de la CLI
 
 | Sujet | Décision |
 | --- | --- |
-| Paquet / commande | `podcleaner_editor` / `podcleaner-editor` et son alias `pedit` (`init`, `run`, `config [--path]`, `version`, `--version`). Installation : `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
+| Paquet / commande | `podcleaner_editor` / `podcleaner-editor` et son alias `pedit` (`init`, `run`, `learn`, `config [--path]`, `version`, `--version`). Installation : `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
 | Bannière | Nom en pixel art (demi-blocs, lettres #fbf2f1 sur pastille #94380c, couleurs du podcast, comme podcleaner-clips) au début de `init`, `run` et de la commande seule ; jamais hors terminal ; `--no-banner` ou `PODCLEANER_EDITOR_NO_BANNER=1` ; titre sur une ligne si le terminal est trop étroit ou ne sait pas afficher les blocs |
 | Assistant `init` | Pose les questions (dossier de sortie, forme d'enregistrement, prénoms des voix, Claude) et écrit le modèle commenté avec les réponses ; valeurs actuelles proposées par défaut, remplacement après confirmation, écriture atomique ; hors terminal ou `--no-input` : modèle commenté sans questions |
 | Configuration | TOML dans `platformdirs.user_config_dir("podcleaner-editor")/config.toml`, remplaçable par `--config` ou `PODCLEANER_EDITOR_CONFIG` |
@@ -89,7 +91,7 @@ Résultat attendu : 3 chevauchements (47,7 s, 50,2 s, 50,8 s), 1 extrait de film
 - **Rires et respirations** : un blanc exige aussi qu'aucune piste ne dépasse son bruit de fond + 12 dB.
 - **Temps de calcul** : on ne transcrit que les passages actifs.
 - **Reproductibilité** : les avis de Claude sont écrits dans le fichier de montage.
-- **Tests** : les tests rapides n'utilisent ni modèle ni réseau (ffmpeg est permis) ; l'audio de test est généré dans `tmp_path`, sauf les courts extraits de parole de `tests/data/`.
+- **Tests** : les tests rapides n'utilisent ni modèle ni réseau ni la vraie CLI `claude` (Claude désactivé par défaut, un faux exécutant joue la CLI ; ffmpeg est permis) ; l'audio de test est généré dans `tmp_path`, sauf les courts extraits de parole de `tests/data/`.
 
 ## graphify
 

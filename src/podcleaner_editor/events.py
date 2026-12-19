@@ -11,6 +11,7 @@ class EventType(StrEnum):
     FILM_CLIP = "Film clip"
     OVERLAP = "Overlap"
     SUGGESTION = "Suggestion"
+    THEME_SONG = "Theme song"
 
 
 @dataclass(frozen=True)

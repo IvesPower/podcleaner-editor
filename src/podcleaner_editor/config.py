@@ -77,6 +77,7 @@ class Settings:
     )
     marker_clip_words: tuple[str, ...] = ("ajouter", "ajoute", "extrait", "inserer", "insere")
     marker_min_score: float = 80.0
+    marker_loose_score: float = 60.0
     marker_pause_s: float = 0.5
     marker_max_s: float = 15.0
     # Julien keeps the instructions in the audio and cuts them himself (Nov 26, 2026).
@@ -200,6 +201,11 @@ _KEYS: dict[tuple[str, str], tuple[str, str]] = {
     ("markers", "min_score"): (
         "marker_min_score",
         "Lowest similarity (0 to 100) for a heard word to count as the trigger.",
+    ),
+    ("markers", "loose_score"): (
+        "marker_loose_score",
+        "With Claude: a word this close to the trigger is shown to Claude as a possible "
+        "instruction.",
     ),
     ("markers", "pause_s"): (
         "marker_pause_s",

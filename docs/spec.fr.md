@@ -2,7 +2,7 @@
 
 **Français** · [English](spec.md) — ce document est l'original et fait foi.
 
-Nov 5, 2026 · @Julien — révisé le 21 nov. 2026 (piste stéréo des deux voix, Claude par le compte intégré, interface de la CLI), révisé le 23 nov. 2026 (marqueurs vocaux : appel à Claude et verbe d'action), révisé le 24 nov. 2026 (porte, sorties du montage), révisé le 28 nov. 2026 (consignes gardées dans l'audio, marqueurs simples), révisé le 28 nov. 2026 (son studio : DeepFilterNet 3 et filtres ffmpeg, WPE écarté)
+Nov 5, 2026 · @Julien — révisé le 21 nov. 2026 (piste stéréo des deux voix, Claude par le compte intégré, interface de la CLI), révisé le 23 nov. 2026 (marqueurs vocaux : appel à Claude et verbe d'action), révisé le 24 nov. 2026 (porte, sorties du montage), révisé le 28 nov. 2026 (consignes gardées dans l'audio, marqueurs simples), révisé le 28 nov. 2026 (son studio : DeepFilterNet 3 et filtres ffmpeg, WPE écarté), révisé le 19 déc. 2026 (suggestions de coupe : marqueurs, aucune coupe)
 
 ## Contexte et objectif
 
@@ -21,7 +21,7 @@ L'outil tourne sur macOS et Windows et est publié en open source sur GitHub. Il
 | Paroles qui se chevauchent | Repère une personne qui tente de parler par-dessus une autre sans prendre la parole ; pose un timecode, le traitement se fait à la main. Seulement avec une piste par voix | Chevauchements détectés par VAD sur chaque piste | Écarter les relances (« oui », « mmh ») et les rires pour ne signaler que les vraies tentatives |
 | Marqueurs vocaux | Repère un appel à Claude en début de phrase (« dis Claude, … » ou « Claude, … ») suivi d'une consigne qui contient un verbe d'action : couper, supprimer… pour une coupe demandée ; ajouter, extrait… pour un extrait à ajouter. La consigne reste dans l'audio, avec un marqueur : c'est au montage à la main de la couper | Whisper + règles sur les mots (rapidfuzz pour le déclencheur) | Reconnaître les variantes de formulation |
 | Extraits de film | Repère chaque passage diffusé, grâce à l'activité sur la piste film | Détection d'activité sur la piste dédiée | Aucun |
-| Suggestions de coupe | Propose des passages à retirer, avec la raison | Aucun | Lecture de la transcription, guidée par des exemples tirés des épisodes déjà montés |
+| Suggestions de coupe | Pose un marqueur là où il faudrait corriger ou retirer quelque chose, avec sa sorte, sa confiance et sa raison ; rien n'est coupé, la personne écoute et décide | Aucun (`pedit learn` relève les coupes d'un épisode monté) | Lecture de la transcription, guidée par des exemples tirés des épisodes déjà montés |
 
 Le mode `--dry-run` produit le rapport et les timecodes sans modifier l'audio, pour valider les réglages sur les premiers épisodes.
 

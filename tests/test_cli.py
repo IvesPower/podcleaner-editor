@@ -66,3 +66,41 @@ def test_cli_run_without_dry_run(make_wav, tmp_path, monkeypatch):
     for name in ("ep.edit.md", "ep.mix.wav", "ep.film.wav", "ep.markers.mid"):
         assert f"Written: {out / name}" in result.output
     assert "Writing the edited tracks…" in result.output
+
+
+def test_learn_command(tmp_path, monkeypatch):
+    import numpy as np
+
+    from podcleaner_editor.advice import examples
+    from podcleaner_editor.analysis.words import Word
+    from podcleaner_editor.audio_io import ANALYSIS_RATE
+    from podcleaner_editor.timeline import Interval
+
+    raw_words = [Word(w, i * 0.3, i * 0.3 + 0.25) for i, w in enumerate("a b c d e f g h".split())]
+    edit_words = [Word(w, i * 0.3, i * 0.3 + 0.25) for i, w in enumerate("a b g h".split())]
+    by_stem = {"raw": raw_words, "final": edit_words}
+    current = {"stem": ""}
+
+    def decode(path):
+        current["stem"] = path.stem
+        return np.zeros(ANALYSIS_RATE * 10, dtype=np.float32)
+
+    class Fake:
+        name = "fake"
+
+        def words(self, audio, offset):
+            return by_stem[current["stem"]]
+
+    monkeypatch.setattr(pipeline, "decode_mono_16k", decode)
+    monkeypatch.setattr(pipeline, "speech_intervals", lambda s, settings: [Interval(0.0, 10.0)])
+    monkeypatch.setattr(pipeline, "make_transcriber", lambda settings: Fake())
+    monkeypatch.setattr(pipeline, "user_cache_dir", lambda *a, **k: str(tmp_path / "cache"))
+    store = tmp_path / "cut_examples.jsonl"
+    monkeypatch.setattr(examples, "examples_path", lambda: store)
+    raw, final = tmp_path / "raw.wav", tmp_path / "final.wav"
+    raw.write_bytes(b"r" * 50)
+    final.write_bytes(b"f" * 50)
+    args = ["learn", "--raw", str(raw), "--edited", str(final)]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert f"Learned 1 cut examples from final ({store})." in result.output

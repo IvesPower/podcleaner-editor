@@ -248,3 +248,11 @@ def test_denoise_passes_read_and_checked(tmp_path):
     path.write_text("[sound]\ndenoise_passes = 4\n", encoding="utf-8")
     with pytest.raises(EditorError, match=r"\[sound\] denoise_passes must be 1, 2 or 3"):
         load_settings(path)
+
+
+def test_loose_score_read_from_toml(tmp_path):
+    assert Settings().marker_loose_score == 60.0
+    path = _write(tmp_path / "c.toml", "[markers]\nloose_score = 50\n")
+    assert load_settings(path).marker_loose_score == 50.0
+    path = _write(tmp_path / "d.toml", render_template(settings_values(Settings())))
+    assert load_settings(path) == Settings()

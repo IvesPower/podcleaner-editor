@@ -4,17 +4,17 @@
 
 A command-line tool that does the repetitive part of editing a podcast episode, from the raw recording to tracks that are ready to finish by hand in Logic Pro. It replaces Auphonic for the sound and prepares the remaining manual work with timecodes.
 
-> **Status: early development.** The edit works (milestones 1 to 4: silences, overlaps, film clips, transcription, hesitations, voice markers, the edited tracks, the mix and the markers, then the studio sound); Claude's opinions are still to come. The studio sound settings are not yet tuned by ear. See the [roadmap](docs/superpowers/plans/2026-11-05-roadmap.md).
+> **Status: early development.** The edit works (milestones 1 to 5: silences, overlaps, film clips, transcription, hesitations, voice markers, the edited tracks, the mix and the markers, the studio sound, then Claude's opinions and cut suggestions). The studio sound settings are not yet tuned by ear. See the [roadmap](docs/superpowers/plans/2026-11-05-roadmap.md).
 
 ## What it will do
 
 - **Studio sound**: noise and reverb reduction (DeepFilterNet 3, two passes), then high-pass, EQ and compressor on each voice, and one shared gain so the mix lands at -16 LUFS and -1 dBTP.
 - **Silences**: shortens to about 0.4 s every silence longer than 1 s where all tracks are quiet, with a fade.
-- **Hesitations**: removes isolated "uh"s that don't break the sentence, and flags the others.
-- **Overlapping speech**: marks with a timecode each time someone tries to talk over the other person without taking the floor.
-- **Voice markers**: finds spoken instructions to Claude, a call at the start of a sentence, "dis Claude" or "Claude" followed by a comma or a pause (so a first name such as "Claude Chabrol" does not count), then an action word, such as "Dis Claude, on va couper ce passage-là" ("Claude, we'll cut this part") or "Claude, ajoute un extrait ici" ("Claude, add a clip here"), and marks it; the instruction stays in the audio for you to cut by hand (`[markers] cut_instructions = true` cuts it).
+- **Hesitations**: removes isolated "uh"s that don't break the sentence, and flags the others; Claude can keep one whose cut would break the sentence.
+- **Overlapping speech**: marks with a timecode each time someone tries to talk over the other person without taking the floor; Claude sets backchannels and laughs aside.
+- **Voice markers**: finds spoken instructions to Claude, a call at the start of a sentence, "dis Claude" or "Claude" followed by a comma or a pause (so a first name such as "Claude Chabrol" does not count), then an action word, such as "Dis Claude, on va couper ce passage-là" ("Claude, we'll cut this part") or "Claude, ajoute un extrait ici" ("Claude, add a clip here"), and marks it; the instruction stays in the audio for you to cut by hand (`[markers] cut_instructions = true` cuts it). Claude also recognizes instructions that are badly worded or badly transcribed.
 - **Film clips**: locates every clip played during the recording, from activity on the film track.
-- **Cut suggestions**: proposes passages to remove, with the reason (with Claude).
+- **Cut suggestions**: Claude reads the transcript and puts a `Suggestion` marker where something should be fixed or removed (a cut asked in passing, a mistake then its correction, a backchannel, a false start, a spoiler, a digression, a film line said again), with its confidence and the reason; nothing is cut, you listen and decide. A `Theme song` marker goes at the end of the opening sentence.
 
 `--dry-run` writes the report and timecodes without touching the audio.
 
@@ -76,7 +76,7 @@ It also writes, in the same folder:
 - `Episode 42.mix.wav`: the stereo mix, with the markers written in it;
 - `Episode 42.markers.mid`: the markers alone, in a MIDI file.
 
-Each marker is named by its type only: `Requested cut`, `Clip to add`, `Film clip`, `Overlap`, or `Hesitation` for a "euh" that could not be cut. The reasons are in the edit file.
+Each marker is named by its type only: `Requested cut`, `Clip to add`, `Film clip`, `Overlap`, `Hesitation` for a "euh" that could not be cut, `Suggestion` and `Theme song` (from Claude). The reasons are in the edit file.
 
 A 2 h 10 episode weighs about 2.3 GB per track. The sound stage also needs float copies of every track on top of the outputs (about 11 GB more for a 2 h 10 stereo float episode, so about 22 GB free in all); the program checks the free disk space first, and an error leaves no half-written file.
 
@@ -91,11 +91,20 @@ Each voice track goes through DeepFilterNet 3 twice (noise and short reverb; `[s
 
 The `### Sound` section of the edit file gives the chain, the film gain, the shared gain, how much the linked limiter lowered (passages, seconds, deepest reduction), and the loudness and true peak of each file before and after. The `[sound]` section of the configuration sets it: `enabled`, `denoise` (`false` keeps the ffmpeg filters only), `filters` (the ffmpeg filter chain, to tune by ear), `target_lufs` (-16.0) and `true_peak_db` (-1.0).
 
-Coming next: Claude's opinions (M5).
-
 ## Claude, optional
 
 All signal processing runs locally with open source tools (ffmpeg, DeepFilterNet, Silero VAD, Whisper). With [Claude Code](https://claude.com/claude-code) installed and logged in (`claude auth login`), the tool asks Claude through your Claude subscription, never through an API key, to make the judgement calls where a fixed rule fails. Claude reads the timestamped transcript, never the audio, and every opinion it gives is logged in the edit file. Without Claude Code, fixed rules are used.
+
+Claude is asked, in turn, about the "uh"s the rules would cut, the overlaps (separate tracks only), the passages that may be spoken instructions, then for cut suggestions (the transcript in slices of about 15 minutes). The `### Claude's opinions` section of the edit file gives the status (used, not logged in, turned off, stopped after an error), the calls, time and tokens per kind of question, the slices left without an answer if Claude stopped partway, and each opinion with its timecode and reason. The answers are kept in `Episode 42/Episode 42.claude.json`: running again asks Claude nothing. `[claude] enabled = false` turns it off.
+
+### Learning from edited episodes
+
+```bash
+pedit learn --raw raw.wav --edited "Episode 41 edited.wav"
+pedit learn --raw julien.wav --raw franck.wav --edited "Episode 41 edited.wav"
+```
+
+`pedit learn` transcribes a raw recording and your hand edit of it, compares them word by word, and keeps each passage you removed (at least 3 words or 1 s) as an example, with the sentences around it. The examples go to `cut_examples.jsonl` in the user data folder (outside the repository; they hold the episodes' words); learning the same episode again replaces its examples. `run` then shows Claude your most recent examples so its suggestions follow your taste, never the examples taken from the raw it is processing. `learn` asks Claude nothing.
 
 ## Requirements
 
@@ -113,6 +122,7 @@ All signal processing runs locally with open source tools (ffmpeg, DeepFilterNet
 | Milestone 1 plan | [M1 plan](docs/superpowers/plans/2026-11-05-m1-foundations-analysis.md) | [plan M1](docs/superpowers/plans/2026-11-05-m1-foundations-analysis.fr.md) |
 | Milestone 2 plan | [M2 plan](docs/superpowers/plans/2026-11-22-m2-transcription-markers.md) | [plan M2](docs/superpowers/plans/2026-11-22-m2-transcription-markers.fr.md) |
 | Milestone 4 plan | [M4 plan](docs/superpowers/plans/2026-11-28-m4-studio-sound.md) | [plan M4](docs/superpowers/plans/2026-11-28-m4-studio-sound.fr.md) |
+| Milestone 5 plan | [M5 plan](docs/superpowers/plans/2026-12-13-m5-claude-layer.md) | [plan M5](docs/superpowers/plans/2026-12-13-m5-claude-layer.fr.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.fr.md](CHANGELOG.fr.md) |
 
 ## Contributing

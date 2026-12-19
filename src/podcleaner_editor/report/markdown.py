@@ -5,6 +5,7 @@ from datetime import date
 from functools import cached_property
 from pathlib import Path
 
+from podcleaner_editor.advice.report import ClaudeReport
 from podcleaner_editor.analysis.transcribe import TranscriptionInfo
 from podcleaner_editor.cutmap import CutMap
 from podcleaner_editor.detect.fillers import Filler
@@ -55,6 +56,8 @@ class AnalysisResult:
     outputs: tuple[Path, ...] = ()
     # The studio sound (filled in by `run`); None: dry run, or the sound is not processed.
     sound: SoundInfo | None = None
+    # What Claude said and cost; None: processed without a Claude client.
+    claude: ClaudeReport | None = None
 
     @cached_property
     def cuts(self) -> CutMap:
@@ -173,7 +176,9 @@ def _hesitations(result: AnalysisResult) -> list[str]:
     if result.transcription is None:
         return [_NOT_TRANSCRIBED]
     cut = [f.cut for f in result.fillers if f.cut is not None]
-    flagged = sorted((f for f in result.fillers if f.cut is None), key=lambda f: f.word.start)
+    flagged = sorted(
+        (f for f in result.fillers if f.cut is None and f.flagged), key=lambda f: f.word.start
+    )
     removed = format_tc(sum(c.end - c.start for c in cut))
     head = f"{_plural(len(cut), 'hesitation')} removed ({removed}), {len(flagged)} flagged"
     if not flagged:
@@ -232,6 +237,48 @@ def _overlaps(result: AnalysisResult) -> str:
     return f"{_plural(count, 'attempt')} to take the floor flagged."
 
 
+def _claude(result: AnalysisResult) -> list[str]:
+    report = result.claude
+    if report is None:
+        return ["None: processed without Claude."]
+    lines = [report.status]
+    if report.usage:
+        lines += [
+            "",
+            "| Question | Calls | From cache | Time | Input tokens | Output tokens |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for kind, usage in report.usage.items():
+            cells = [
+                _cell(kind),
+                str(usage.calls),
+                str(usage.cached),
+                f"{usage.seconds:.1f} s",
+                str(usage.input_tokens),
+                str(usage.output_tokens),
+            ]
+            lines.append("| " + " | ".join(cells) + " |")
+    if report.missing:
+        lines += ["", f"Missing: {'; '.join(report.missing)}."]
+    if report.opinions:
+        lines += [
+            "",
+            "| Original | Final | Track | Question | Opinion | Reason |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for opinion in report.opinions:
+            cells = [
+                format_tc(opinion.start),
+                format_tc(result.cuts.to_final(opinion.start)),
+                _cell(opinion.track),
+                _cell(opinion.kind),
+                _cell(opinion.answer),
+                _cell(opinion.reason),
+            ]
+            lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
 def render_edit_file(result: AnalysisResult, version: str, generated_on: date) -> str:
     episode = result.episode
     mode = "dry run" if result.dry_run else "edit"
@@ -285,6 +332,6 @@ def render_edit_file(result: AnalysisResult, version: str, generated_on: date) -
         "",
         "### Claude's opinions",
         "",
-        "None: processed without Claude.",
+        *_claude(result),
     ]
     return "\n".join(lines) + "\n"

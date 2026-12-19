@@ -32,6 +32,7 @@ class Filler:
     context: str
     cut: Interval | None
     reason: str
+    flagged: bool = True  # False: left in the audio by Claude, so neither marker nor table row
 
 
 def _collapse(text: str) -> str:
