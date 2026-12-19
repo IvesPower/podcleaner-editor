@@ -49,8 +49,9 @@ et", "oui bah oui", "oh oui oui clairement".
 saison, il nous reste un épisode".
 - off_topic: a small digression away from the subject. Example: part of an aside on the Switch \
 2 updates.
-- repetition: something said twice, or a film line said again by a host where the clip itself \
-is inserted. Example: "félicitations vous allez passer la meilleure soirée de votre vie…".
+- repetition: a film line a host says again where the clip itself is inserted (not ordinary \
+repetition in conversation). Example: \
+"félicitations vous allez passer la meilleure soirée de votre vie…".
 - other: anything else Julien would clearly remove; the reason says why.
 
 Rules:
