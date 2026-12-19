@@ -127,7 +127,10 @@ class ClaudeClient:
         try:
             answer, usage = self._call(system, prompt, schema)
         except _CliError as error:
-            self.status = f"Stopped after an error: {str(error).rstrip('.')}."
+            text = " ".join(str(error).split()).rstrip(".")
+            if "401" in text or "authenticat" in text.lower():
+                text += " (run: claude auth login)"
+            self.status = f"Stopped after an error: {text}."
             self.cli = None
             return None
         if not usage.seconds:
@@ -141,15 +144,23 @@ class ClaudeClient:
         self.usage[kind] = self.usage.get(kind, Usage()) + usage
 
     def _call(self, system: str, prompt: str, schema: dict) -> tuple[dict, Usage]:
-        args = [
+        # The system text goes through a file: claude.cmd on Windows runs through cmd.exe,
+        # which cuts an argument at a newline and reads `<` as a redirect.
+        with tempfile.TemporaryDirectory(prefix="podcleaner-editor-") as folder:
+            system_file = Path(folder) / "system.txt"
+            system_file.write_text(system, encoding="utf-8")
+            return self._run(self._args(system_file, schema), prompt)
+
+    def _args(self, system_file: Path, schema: dict) -> list[str]:
+        return [
             self.cli or "",
             "-p",
             "--output-format",
             "json",
             "--model",
             self.model,
-            "--system-prompt",
-            system,
+            "--system-prompt-file",
+            str(system_file),
             "--json-schema",
             json.dumps(schema),
             "--tools",
@@ -159,6 +170,8 @@ class ClaudeClient:
             "",
             "--strict-mcp-config",
         ]
+
+    def _run(self, args: list[str], prompt: str) -> tuple[dict, Usage]:
         try:
             done = self._runner(args, prompt, self._timeout_s)
         except subprocess.TimeoutExpired as error:
@@ -168,12 +181,13 @@ class ClaudeClient:
         try:
             data = json.loads(done.stdout)
         except (TypeError, ValueError) as error:
-            detail = (done.stderr or "").strip()[:200]
+            detail = " ".join((done.stderr or "").split())[:200]
             raise _CliError(f"unreadable CLI output {detail}".strip()) from error
         if not isinstance(data, dict):
             raise _CliError("unreadable CLI output")
         if data.get("is_error"):
-            raise _CliError(f"the CLI reported: {str(data.get('result', ''))[:200]}")
+            reported = " ".join(str(data.get("result", "")).split())[:200]
+            raise _CliError(f"the CLI reported: {reported}")
         answer = data.get("structured_output")
         if answer is None:
             try:

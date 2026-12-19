@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -95,8 +96,19 @@ def test_ask_falls_back_to_result_json():
 
 def test_ask_passes_the_exact_flags():
     runner = Recorder()
-    ClaudeClient("/bin/claude", "m", runner=runner).ask("x", "sys", "the text", SCHEMA)
+    system = "line one\n<line two> & more"
+    seen = []
+
+    def spy(args, stdin, timeout):
+        path = Path(args[args.index("--system-prompt-file") + 1])
+        seen.append((path, path.read_text(encoding="utf-8")))
+        return runner(args, stdin, timeout)
+
+    ClaudeClient("/bin/claude", "m", runner=spy).ask("x", system, "the text", SCHEMA)
     args, stdin, _ = runner.calls[0]
+    path, content = seen[0]
+    assert content == system
+    assert not path.exists()  # the temporary folder is gone after the call
     assert args == [
         "/bin/claude",
         "-p",
@@ -104,8 +116,8 @@ def test_ask_passes_the_exact_flags():
         "json",
         "--model",
         "m",
-        "--system-prompt",
-        "sys",
+        "--system-prompt-file",
+        str(path),
         "--json-schema",
         json.dumps(SCHEMA),
         "--tools",
@@ -212,3 +224,21 @@ def test_from_settings_status(monkeypatch):
 
     monkeypatch.setattr(claude_cli, "cli_logged_in", lambda cli, runner=None: None)
     assert ClaudeClient.from_settings(Settings(), None).available
+
+
+def test_error_status_hints_at_login_when_unauthenticated():
+    reported = json.dumps({"is_error": True, "result": "API Error: 401 invalid credentials"})
+    client = ClaudeClient("claude", "m", runner=_runner(reported))
+    assert client.ask("x", "s", "p", SCHEMA) is None
+    assert client.status.endswith("(run: claude auth login).")
+    other = json.dumps({"is_error": True, "result": "Not Authenticated"})
+    client = ClaudeClient("claude", "m", runner=_runner(other))
+    client.ask("x", "s", "p", SCHEMA)
+    assert client.status.endswith("(run: claude auth login).")
+
+
+def test_error_status_collapses_whitespace():
+    reported = json.dumps({"is_error": True, "result": "rate\n  limited\t\nnow"})
+    client = ClaudeClient("claude", "m", runner=_runner(reported))
+    client.ask("x", "s", "p", SCHEMA)
+    assert client.status == "Stopped after an error: the CLI reported: rate limited now."
