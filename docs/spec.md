@@ -55,7 +55,7 @@ Dotted lines mark what is optional. Without a logged-in Claude Code, the Decisio
 - **Open source tools keep the signal processing.** Claude does not listen to the audio: it reads the timestamped transcript and the measurements. Noise reduction, normalisation and cuts stay in ffmpeg and the local models, which makes them free and reproducible.
 - **Claude steps in where a rule fails.** Knowing whether an "uh" can go without breaking the sentence, recognising a badly transcribed marker, spotting an off-topic passage: these are judgements about meaning, not about the signal.
 - **Claude goes through the built-in account.** The program runs the installed, logged-in Claude Code CLI (`claude auth login`), with no tools, no saved session, no settings or MCP, from a temporary folder, and with no `ANTHROPIC_API_KEY` in its environment. If the CLI is missing, not logged in or returns an error, the program carries on with the fixed rules and says so.
-- **Skills wrap the CLI, they don't replace it.** A skill only runs in Claude Code. The CLI must therefore work on its own, for the repository's contributors and for automation. The repository's `skills/` folder then holds skills that call it: full edit, report review, tuning a difficult episode.
+- **Skills wrap the CLI, they don't replace it.** A skill only runs in Claude Code. The CLI must therefore work on its own, for the repository's contributors and for automation. The repository's `skills/` folder holds one skill that calls it, `pre-edit`: it finds the episode's files, confirms the command, runs it and sums up what waits in Logic Pro. The repository is itself a Claude Code plugin marketplace, so anyone can install the skill (`claude plugin marketplace add IvesPower/podcleaner-editor`). The report review and difficult-episode skills first planned were dropped: after the pre-edit, the person goes straight to Logic Pro.
 
 Points to watch, for episodes of about 2 h 10:
 
@@ -123,12 +123,13 @@ The project is developed in Claude Code with a few general-purpose plugins, thre
 | Context7 | MCP | Up-to-date documentation for faster-whisper, DeepFilterNet, Silero VAD, ffmpeg | upstash/context7 |
 | Hugging Face | MCP | Finding and comparing audio and transcription models | Official Hugging Face MCP server |
 
-Skills to write for the project, versioned in `.claude/skills/`:
+Skills written for the project, versioned in `.claude/skills/`:
 
-- **Auphonic comparison**: processes a reference episode and compares the output with the Auphonic version (LUFS, true peak, spectrum, background noise).
-- **Quick test**: runs the whole chain on a 10-minute excerpt of the voice tracks and the film track, to check a change without processing 2 h 10.
-- **Windows compatibility**: checks paths, the presence of ffmpeg and file encoding before each release.
+- **Quick test** (`test-rapide`): runs the real CLI on short generated episodes in every layout (with and without a film), and on the test recording when it is there, to check a change without processing 2 h 10.
+- **Windows compatibility** (`compat-windows`): checks paths, the presence of ffmpeg and file encoding before each release.
 
-A `CLAUDE.md` file at the root restates the decisions of this document and the repository rules. Claude Code reads it at the start of each session.
+The Auphonic comparison skill first planned was dropped: Auphonic is no longer used. A slow test still compares the output with the one raw / Auphonic pair.
+
+A `CLAUDE.md` file at the root (English, with `CLAUDE.fr.md` in French) restates the decisions of this document and the repository rules. Claude Code reads it at the start of each session. With `.claude/settings.json` (plugins, hooks), `.mcp.json` and the guide in `CONTRIBUTING.md`, a contributor who opens the repository in Claude Code works with the same tools and rules.
 
 Sources: [Dupple, best Claude Code skills 2026](https://dupple.com/learn/best-claude-code-skills-2026) · [Redwerk, best Claude Code plugins 2026](https://redwerk.com/blog/best-claude-code-plugins/)

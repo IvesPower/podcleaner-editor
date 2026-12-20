@@ -55,7 +55,7 @@ Les traits pointillés marquent ce qui est optionnel. Sans Claude Code connecté
 - **Les outils open source gardent le traitement du signal.** Claude n'écoute pas l'audio : il lit la transcription horodatée et les mesures. Le débruitage, la normalisation et les coupes restent dans ffmpeg et les modèles locaux, ce qui les rend gratuits et reproductibles.
 - **Claude intervient là où une règle échoue.** Savoir si un « euh » peut sauter sans casser la phrase, reconnaître un marqueur mal transcrit, repérer un passage hors sujet : ce sont des jugements sur le sens, pas sur le signal.
 - **Claude passe par le compte intégré.** Le programme lance la CLI Claude Code installée et connectée (`claude auth login`), sans outils, sans session gardée, sans réglages ni MCP, depuis un dossier temporaire, et sans `ANTHROPIC_API_KEY` dans son environnement. Si la CLI manque, n'est pas connectée ou renvoie une erreur, le programme continue avec les règles fixes et le signale.
-- **Les skills enveloppent la CLI, ils ne la remplacent pas.** Un skill ne tourne que dans Claude Code. La CLI doit donc fonctionner seule, pour les contributeurs du dépôt et pour l'automatisation. Le dossier `skills/` du dépôt contient ensuite des skills qui l'appellent : montage complet, relecture du rapport, réglage d'un épisode difficile.
+- **Les skills enveloppent la CLI, ils ne la remplacent pas.** Un skill ne tourne que dans Claude Code. La CLI doit donc fonctionner seule, pour les contributeurs du dépôt et pour l'automatisation. Le dossier `skills/` du dépôt contient un skill qui l'appelle, `pre-edit` : il trouve les fichiers de l'épisode, fait confirmer la commande, la lance et résume ce qui attend dans Logic Pro. Le dépôt est lui-même une marketplace de plugins Claude Code, pour que chacun puisse installer le skill (`claude plugin marketplace add IvesPower/podcleaner-editor`). Les skills de relecture du rapport et d'épisode difficile prévus au départ sont abandonnés : après le pré-montage, on passe directement à Logic Pro.
 
 Points de vigilance, pour des épisodes d'environ 2 h 10 :
 
@@ -123,12 +123,13 @@ Le projet se développe dans Claude Code avec quelques plugins généralistes, t
 | Context7 | MCP | Documentation à jour de faster-whisper, DeepFilterNet, Silero VAD, ffmpeg | upstash/context7 |
 | Hugging Face | MCP | Chercher et comparer les modèles audio et de transcription | Serveur MCP officiel Hugging Face |
 
-Skills à écrire pour le projet, versionnés dans `.claude/skills/` :
+Skills écrits pour le projet, versionnés dans `.claude/skills/` :
 
-- **Comparaison Auphonic** : traite un épisode de référence et compare la sortie à la version Auphonic (LUFS, true peak, spectre, bruit de fond).
-- **Test rapide** : fait tourner toute la chaîne sur un extrait de 10 minutes des pistes voix et de la piste film, pour vérifier une modification sans traiter 2 h 10.
-- **Compatibilité Windows** : vérifie les chemins, la présence de ffmpeg et l'encodage des fichiers avant chaque version.
+- **Test rapide** (`test-rapide`) : fait tourner la vraie CLI sur de courts épisodes générés dans chaque forme (avec et sans film), et sur l'enregistrement de test quand il est là, pour vérifier une modification sans traiter 2 h 10.
+- **Compatibilité Windows** (`compat-windows`) : vérifie les chemins, la présence de ffmpeg et l'encodage des fichiers avant chaque version.
 
-Un fichier `CLAUDE.md` à la racine reprend les décisions de ce document et les règles du dépôt. Claude Code le relit au début de chaque session.
+Le skill de comparaison Auphonic prévu au départ est abandonné : Auphonic n'est plus utilisé. Un test lent compare toujours la sortie à la paire brut / Auphonic.
+
+Un fichier `CLAUDE.md` à la racine (en anglais, avec `CLAUDE.fr.md` en français) reprend les décisions de ce document et les règles du dépôt. Claude Code le relit au début de chaque session. Avec `.claude/settings.json` (plugins, hooks), `.mcp.json` et le guide de `CONTRIBUTING.fr.md`, un contributeur qui ouvre le dépôt dans Claude Code travaille avec les mêmes outils et les mêmes règles.
 
 Sources : [Dupple, meilleurs skills Claude Code 2026](https://dupple.com/learn/best-claude-code-skills-2026) · [Redwerk, meilleurs plugins Claude Code 2026](https://redwerk.com/blog/best-claude-code-plugins/)
