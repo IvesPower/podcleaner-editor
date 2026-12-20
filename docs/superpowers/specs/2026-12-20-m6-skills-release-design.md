@@ -119,7 +119,7 @@ The repository already has `CLAUDE.md`, `.claude/settings.json` (Ruff and pytest
 In `.claude/skills/`, following podcleaner-clips (a `SKILL.md` that says when to use it, and a script that prints one `PASS` / `FAIL` line per check and exits with code 1 if any fails):
 
 - **`test-rapide`**
-  - Generates in a temporary folder a short speech episode (from the clips in `tests/data/`), in these layouts: separate tracks with film, separate tracks without film, mixed voices.
+  - Generates in a temporary folder a short episode (voices as tone bursts with quiet gaps, film as a tone: `tests/data/` holds no speech clips), in these layouts: separate tracks with film, separate tracks without film, mixed voices.
   - Runs the real CLI, Claude disabled, with `--dry-run` then a full run.
   - Checks:
     - the expected files exist, with the same duration;

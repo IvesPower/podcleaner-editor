@@ -119,7 +119,7 @@ Le dépôt a déjà `CLAUDE.md`, `.claude/settings.json` (hook Ruff et pytest, h
 Dans `.claude/skills/`, sur le modèle de podcleaner-clips (un `SKILL.md` qui dit quand s'en servir, et un script qui affiche une ligne `PASS` / `FAIL` par vérification et sort avec le code 1 si l'une échoue) :
 
 - **`test-rapide`**
-  - Génère dans un dossier temporaire un court épisode de parole (à partir des extraits de `tests/data/`), dans les formes : pistes séparées avec film, pistes séparées sans film, voix mélangées.
+  - Génère dans un dossier temporaire un court épisode (voix en salves de sons avec des blancs, film en son continu : `tests/data/` n'a pas d'extraits de parole), dans les formes : pistes séparées avec film, pistes séparées sans film, voix mélangées.
   - Lance la vraie CLI, Claude désactivé, en `--dry-run` puis en passage complet.
   - Vérifie :
     - les fichiers attendus existent, avec la même durée ;
