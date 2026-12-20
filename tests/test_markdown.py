@@ -341,3 +341,10 @@ def test_claude_section_status_only():
     assert _render_claude(None).endswith(
         "### Claude's opinions\n\nNone: processed without Claude.\n"
     )
+
+
+def test_report_says_no_film_track():
+    voices_only = Episode("Episode 44", MIXED.voices)
+    text = _render(episode=voices_only)
+    assert "\n\nFilm track: none (no film clips searched).\n" in text
+    assert "film.wav" not in text

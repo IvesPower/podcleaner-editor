@@ -192,10 +192,14 @@ def analyze(
 
     progress("Decoding the tracks…")
     voices = [decode(track.info.path) for track in episode.voices]
-    film = decode(episode.film.info.path)
     voice_levels = [frame_levels(x, ANALYSIS_RATE, hop) for x in voices]
-    film_levels = frame_levels(film, ANALYSIS_RATE, hop)
-    del film  # only its levels are needed from here on
+    film_on: list[Interval] = []
+    clips: list[Interval] = []
+    if episode.film is not None:
+        progress("Looking for film clips…")
+        film_levels = frame_levels(decode(episode.film.info.path), ANALYSIS_RATE, hop)
+        film_on = film_activity(film_levels, hop, settings.film_threshold_dbfs)
+        clips = film_clips(film_on, settings.film_merge_gap_s, settings.film_min_clip_s)
 
     progress("Detecting speech…")
     speech = [vad(x, settings) for x in voices]
@@ -214,18 +218,9 @@ def analyze(
     else:
         own = speech  # one track holds both voices: no bleed to remove, no overlap to find
 
-    progress("Looking for film clips…")
-    film_on = film_activity(film_levels, hop, settings.film_threshold_dbfs)
-    clips = film_clips(film_on, settings.film_merge_gap_s, settings.film_min_clip_s)
     for clip in clips:
         events.append(
-            Event(
-                EventType.FILM_CLIP,
-                clip.start,
-                clip.end,
-                episode.film.label,
-                "Activity on the film track",
-            )
+            Event(EventType.FILM_CLIP, clip.start, clip.end, "Film", "Activity on the film track")
         )
 
     words, transcription = _transcribe(
@@ -278,7 +273,8 @@ def analyze(
     progress("Looking for long silences…")
     loud = [_loud(levels, settings) for levels in voice_levels]
     activities = [subtract(x, speech_cuts) for x in [*own, *loud]]
-    cuts = find_silence_cuts([*activities, film_on], episode.duration, settings)
+    film_activities = [film_on] if episode.film is not None else []
+    cuts = find_silence_cuts([*activities, *film_activities], episode.duration, settings)
     silence_cuts, shortened = _silence_pieces(cuts, speech_cuts, hop)
 
     gates = None

@@ -113,6 +113,8 @@ def _tracks(episode: Episode) -> list[str]:
             format_tc(extra) if extra > _LEFT_OUT_MIN_S else "—",
         ]
         lines.append("| " + " | ".join(cells) + " |")
+    if episode.film is None:
+        lines += ["", "Film track: none (no film clips searched)."]
     return lines
 
 

@@ -166,6 +166,23 @@ def test_analyze_reports_progress(episode_files):
     assert steps[0].startswith("Decoding") and len(steps) >= 3
 
 
+def test_analyze_without_film(make_wav, tmp_path):
+    voices = make_wav(tmp_path / "voices.wav", seconds=90, channels=2)
+    episode = load_episode([voices], None, "ep", SETTINGS)
+    result = pipeline.analyze(episode, SETTINGS, vad=lambda s, st: [I(0, 20), I(25, 28)])
+    assert not [e for e in result.events if e.type == EventType.FILM_CLIP]
+    assert _pairs(result.silence_cuts.cuts) == [(20.2, 24.8), (28.2, 89.8)]
+
+
+def test_silences_without_film(make_wav, tmp_path):
+    a = make_wav(tmp_path / "julien.wav", seconds=90)
+    b = make_wav(tmp_path / "franck.wav", seconds=91)
+    episode = load_episode([a, b], None, "ep", SETTINGS)
+    vad = _fake_vad({90: [I(0, 4)], 91: [I(7, 90)]})
+    result = pipeline.analyze(episode, SETTINGS, vad=vad)
+    assert _pairs(result.silence_cuts.cuts) == [(4.2, 6.8)]
+
+
 @pytest.fixture
 def quiet_film_files(make_wav, tmp_path):
     """Voices of 90 s and 91 s, the film playing only from 80 s to 85 s."""
