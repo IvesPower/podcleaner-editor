@@ -4,16 +4,16 @@
 
 A command-line tool that does the repetitive part of editing a podcast episode, from the raw recording to tracks that are ready to finish by hand in Logic Pro. It replaces Auphonic for the sound and prepares the remaining manual work with timecodes.
 
-> **Status: early development.** The edit works (milestones 1 to 5: silences, overlaps, film clips, transcription, hesitations, voice markers, the edited tracks, the mix and the markers, the studio sound, then Claude's opinions and cut suggestions). The studio sound settings are not yet tuned by ear. See the [roadmap](docs/superpowers/plans/2026-11-05-roadmap.md).
+> **Status: on the way to 1.0.0.** The edit works (milestones 1 to 5: silences, overlaps, film clips, transcription, hesitations, voice markers, the edited tracks, the mix and the markers, the studio sound, then Claude's opinions and cut suggestions); milestone 6 adds voice-only recordings, the `pre-edit` skill for Claude Code and the contributor setup. Before 1.0.0, the studio sound settings are checked by ear and the markers in Logic Pro. See the [roadmap](docs/superpowers/plans/2026-11-05-roadmap.md).
 
-## What it will do
+## What it does
 
 - **Studio sound**: noise and reverb reduction (DeepFilterNet 3, two passes), then high-pass, EQ and compressor on each voice, and one shared gain so the mix lands at -16 LUFS and -1 dBTP.
 - **Silences**: shortens to about 0.4 s every silence longer than 1 s where all tracks are quiet, with a fade.
 - **Hesitations**: removes isolated "uh"s that don't break the sentence, and flags the others; Claude can keep one whose cut would break the sentence.
 - **Overlapping speech**: marks with a timecode each time someone tries to talk over the other person without taking the floor; Claude sets backchannels and laughs aside.
 - **Voice markers**: finds spoken instructions to Claude, a call at the start of a sentence, "dis Claude" or "Claude" followed by a comma or a pause (so a first name such as "Claude Chabrol" does not count), then an action word, such as "Dis Claude, on va couper ce passage-là" ("Claude, we'll cut this part") or "Claude, ajoute un extrait ici" ("Claude, add a clip here"), and marks it; the instruction stays in the audio for you to cut by hand (`[markers] cut_instructions = true` cuts it). Claude also recognizes instructions that are badly worded or badly transcribed.
-- **Film clips**: locates every clip played during the recording, from activity on the film track.
+- **Film clips**: locates every clip played during the recording, from activity on the film track (when the episode has one).
 - **Cut suggestions**: Claude reads the transcript and puts a `Suggestion` marker where something should be fixed or removed (a cut asked in passing, a mistake then its correction, a backchannel, a false start, a spoiler, a digression, a film line said again), with its confidence and the reason; nothing is cut, you listen and decide. A `Theme song` marker goes at the end of the opening sentence.
 
 `--dry-run` writes the report and timecodes without touching the audio.
