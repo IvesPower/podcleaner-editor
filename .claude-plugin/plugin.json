@@ -1,0 +1,9 @@
+{
+  "name": "podcleaner-editor",
+  "version": "0.1.0",
+  "description": "Pre-edit a podcast episode with podcleaner-editor from Claude Code.",
+  "author": { "name": "Julien Gaudet" },
+  "homepage": "https://github.com/IvesPower/podcleaner-editor",
+  "repository": "https://github.com/IvesPower/podcleaner-editor",
+  "license": "MIT"
+}
