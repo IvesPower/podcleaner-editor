@@ -1,97 +1,108 @@
 # podcleaner-editor
 
-CLI Python qui fait le travail répétitif du montage d'un épisode de podcast : son studio, blancs, hésitations, chevauchements, marqueurs vocaux, extraits de film, suggestions de coupe de Claude, et un fichier de montage avec les timecodes pour Logic Pro. Remplace Auphonic.
+[Français](CLAUDE.fr.md) · **English**
 
-- Cahier des charges : `docs/spec.fr.md` (original, fait foi) · `docs/spec.md` (anglais)
-- Feuille de route : `docs/superpowers/plans/2026-11-05-roadmap.fr.md` (et `.md` en anglais)
-- Plan du dernier jalon : `docs/superpowers/plans/2026-12-13-m5-claude-layer.fr.md` (et `.md` en anglais), conception : `docs/superpowers/specs/2026-12-13-m5-claude-layer-design.fr.md`
+A Python CLI that does the repetitive part of editing a podcast episode: studio sound, silences, hesitations, overlaps, spoken markers, film clips, Claude's cut suggestions, and an edit file with the timecodes for Logic Pro. Replaces Auphonic.
 
-## Commandes
+- Spec: `docs/spec.fr.md` (original, authoritative) · `docs/spec.md` (English)
+- Roadmap: `docs/superpowers/plans/2026-11-05-roadmap.md` (and `.fr.md` in French)
+- Latest milestone plan: `docs/superpowers/plans/2026-12-20-m6-skills-release.md` (and `.fr.md` in French), design: `docs/superpowers/specs/2026-12-20-m6-skills-release-design.md`
 
-La CLI fait `init`, `config`, `run`, `learn` et `version` ; `run` sans `--dry-run` écrit les pistes montées, le mixage et les marqueurs (jalon M3) et le son studio des voix (jalon M4 : DeepFilterNet 3, filtres ffmpeg, film mis au niveau des voix, gain commun et limiteur lié) ; `--dry-run` ne traite pas le son. `run` demande l'avis de Claude, aussi avec `--dry-run` (jalon M5) ; `learn --raw <brut> --edited <montage>` apprend les coupes d'un épisode monté à la main. Python 3.11 seulement.
+## Commands
+
+The CLI does `init`, `config`, `run`, `learn` and `version`; `run` without `--dry-run` writes the edited tracks, the mix and the markers (milestone M3) and the voices' studio sound (milestone M4: DeepFilterNet 3, ffmpeg filters, film brought to the voices' level, shared gain and linked limiter); `--dry-run` does no sound processing. `run` asks Claude's opinion, also with `--dry-run` (milestone M5); `learn --raw <raw> --edited <edit>` learns the cuts of a hand-edited episode. `--film` is optional (milestone M6: an episode without a film track). Python 3.11 only.
 
 ```bash
-# Essai sur l'enregistrement de test (samples/pedit, lien local hors git)
+# Try it on the test recording (samples/pedit, a local link outside git)
 uv run pedit run --voice samples/pedit/pedit-full-piste-1-julien.wav \
   --voice samples/pedit/pedit-full-piste-2-franck.wav \
   --film samples/pedit/pedit-full-piste-3-film.wav --out out/pedit --dry-run
 ```
 
 ```bash
-uv sync                    # installer
-uv run pytest              # tests rapides (sans modèle ni réseau)
-uv run pytest -m slow      # tests qui chargent un modèle (Silero, Whisper)
+uv sync                    # install
+uv run pytest              # fast tests (no model, no network)
+uv run pytest -m slow      # tests that load a model (Silero, Whisper)
 uv run ruff check          # lint
-uv run ruff format         # formatage
-uv run pedit               # la CLI (alias court de podcleaner-editor)
+uv run ruff format         # format
+uv run pedit               # the CLI (short alias of podcleaner-editor)
 ```
 
-Le hook `.claude/hooks/python_checks.py` lance Ruff et les tests rapides après chaque modification d'un `.py`.
+The `.claude/hooks/python_checks.py` hook runs Ruff and the fast tests after each change to a `.py` file.
 
-## Règles du dépôt
+## Skills
 
-- `main` est protégée : on travaille sur une branche (`feat/…`, `fix/…`, `docs/…`, `chore/…`, `test/…`, `ci/…`, `refactor/…`) et tout arrive par une pull request, approuvée par le propriétaire (CODEOWNERS).
-- Messages de commit au format Conventional Commits, **en anglais puis en français** :
-  - titre : `type(portée): English summary / résumé en français` (ex. `feat(silences): shorten long silences / raccourcir les longs blancs`) ;
-  - corps facultatif : un paragraphe en anglais, une ligne vide, le même en français.
-- Titre de PR : même format que le titre de commit (`type: English / français`).
-- Description de PR : **tout en anglais d'abord, puis tout en français**, séparés par `---`. Chaque version commence par son `## TL;DR` : 1 à 3 phrases simples qui disent ce que change la PR et pourquoi, compréhensibles sans lire le code. Suivre `.github/pull_request_template.md`.
-- Documentation en anglais (`*.md`) et en français (`*.fr.md`) : toute modification de l'une met l'autre à jour dans la même PR. Ce fichier-ci est en français uniquement.
-- Code et sorties en anglais : identifiants, commentaires, docstrings, messages affichés, erreurs, aide de la CLI, fichier de montage, clés du fichier de configuration. Seuls les mots des marqueurs vocaux (le déclencheur « Claude » et les verbes d'action « couper », « ajouter »…), les mots d'hésitation et l'invite de Whisper restent en français : ce sont des paroles à reconnaître.
+- `pre-edit` (`skills/pre-edit/`, the repository's plugin): pre-edit an episode in plain words; to try it from your checkout, `claude --plugin-dir .`.
+- `test-rapide` (`.claude/skills/`): the real CLI on generated episodes, in every layout, and on `samples/pedit`; before a PR that touches the pipeline, rendering, sound or the CLI.
+- `compat-windows` (`.claude/skills/`): before each release.
+- `graphify`: see below.
 
-## Décisions du cahier des charges
+## Repository rules
 
-| Sujet | Décision |
+- `main` is protected: work on a branch (`feat/…`, `fix/…`, `docs/…`, `chore/…`, `test/…`, `ci/…`, `refactor/…`) and everything lands through a pull request, approved by the owner (CODEOWNERS).
+- Commit messages in the Conventional Commits format, **in English then French**:
+  - title: `type(scope): English summary / résumé en français` (e.g. `feat(silences): shorten long silences / raccourcir les longs blancs`);
+  - optional body: a paragraph in English, a blank line, the same in French.
+- PR title: same format as a commit title (`type: English / français`).
+- PR description: **everything in English first, then everything in French**, separated by `---`. Each version starts with its `## TL;DR`: 1 to 3 plain sentences that say what the PR changes and why, readable without the code. Follow `.github/pull_request_template.md`.
+- Documentation in English (`*.md`) and French (`*.fr.md`): any change to one updates the other in the same PR. `CLAUDE.md` (English, the file Claude Code reads) and `CLAUDE.fr.md` (French) follow the same rule.
+- A milestone is built in this order: design (`docs/superpowers/specs/<date>-<topic>-design.md` and `.fr.md`), plan (`docs/superpowers/plans/`, in English and French), tests written before the code, one PR per part of the plan.
+- Never a real recording in git: `samples/` is a local link outside the repository (in `.gitignore`), and episode files stay on each person's machine.
+- Code and output in English: identifiers, comments, docstrings, messages shown, errors, CLI help, edit file, configuration keys. Only the words of the spoken markers (the trigger « Claude » and the action verbs « couper », « ajouter »…), the hesitation words and the Whisper prompt stay in French: they are speech to recognize.
+
+## Spec decisions
+
+| Topic | Decision |
 | --- | --- |
-| Plateformes | macOS et Windows ; chemins via `pathlib`, jamais de chemin en dur ; texte en `encoding="utf-8"` |
-| Sans Claude | Tout fonctionne sans Claude : chaque appel a un repli par règle fixe |
-| Accès à Claude | Compte intégré uniquement : CLI Claude Code connectée (abonnement), jamais de clé d'API ni de SDK `anthropic`. La CLI est lancée sans outils, sans session gardée, sans réglages ni MCP, depuis un dossier temporaire, sans `ANTHROPIC_API_KEY` ; une erreur arrête de la solliciter pour le reste du passage (même fonctionnement que podcleaner-clips) |
-| Formes d'enregistrement | `separate` : deux WAV voix ; `mixed` : un WAV stéréo des deux voix ; dans les deux cas, un WAV film s'il y en a un (`--film` facultatif : sans film, ni extraits, ni gain du film, ni `.film.wav`). Avec `mixed`, pas de chevauchements, « euh » retirés seulement sans autre parole en même temps, une seule chaîne de traitement |
-| Format des bruts | WAV uniquement |
-| Durée des épisodes | Environ 2 h 10 : analyse sur une copie mono 16 kHz, jamais l'audio pleine résolution en mémoire |
-| Blancs | Tout silence > 1 s où toutes les pistes se taisent est ramené à ~0,4 s, avec un fondu |
-| Chevauchements | Timecode seul, aucune baisse de volume |
-| Son | Par piste de voix : DeepFilterNet 3 en deux passages (bruit et réverb ; `[sound] denoise_passes`, choisi à l'oreille par Julien le 29 nov. 2026 : il reste un peu de réverb après un seul) puis filtres ffmpeg (passe-haut, EQ, compresseur, `[sound] filters`) ; le film mis au niveau des voix (son propre gain), puis un gain commun et un limiteur lié (une seule enveloppe sur toutes les pistes, réglé 0,5 dB sous le plafond) pour un mixage à -16 LUFS et -1 dBTP ; le fichier de montage dit le travail du limiteur ; section `### Sound` avec les mesures avant/après ; WPE écarté ; Python 3.11 seulement (DeepFilterNet) ; banc d'essai contre une seule paire brut / Auphonic pour l'instant |
-| Sorties | Pistes coupées aux mêmes endroits à l'échantillon près avec fondu enchaîné de 30 ms à chaque raccord (`<nom>.<voix>.wav`, `<nom>.film.wav`), mixage stéréo `<nom>.mix.wav` (somme des pistes écrites, en float, avant l'écrêtage des pistes en entiers), un seul fichier de montage `.md` (Timecodes + Report), marqueurs MIDI (`<nom>.markers.mid`) et dans le WAV du mixage ; écriture sous nom temporaire puis renommage, place disque vérifiée |
-| Porte | Sur chaque piste de voix (pas le film), comme Strip Silence de Logic : -30 dB, 0,5 s, attaque 10 ms, relâchement 0,1 s (`[gate]`), décidée sur le niveau avec le test de repisse, calculée par `analyze()` ; valeurs non encore validées à l'oreille |
-| Analyses | Toujours sur l'audio original ; la carte des coupes recale les timecodes sur le final |
-| Avis de Claude | Pendant l'analyse, une sorte de question à la fois, par lots : « euh » à garder, chevauchements à écarter (pistes séparées), consignes parlées manquées par les règles, puis suggestions de coupe (transcription en tranches de ~15 min qui se chevauchent de ~1 min) ; une suggestion est un marqueur `Suggestion` (sorte, confiance `sure`/`maybe`, raison), jamais une coupe ; marqueur `Theme song` à la fin de la phrase d'ouverture ; réponses gardées dans `<nom>.claude.json` ; si Claude s'arrête en route, les tranches reçues restent et le rapport dit lesquelles manquent ; section `### Claude's opinions` (état, appels, temps, jetons, avis) ; réglages du son par Claude pas encore faits (après l'écoute de M4) |
-| Exemples de coupes | `pedit learn` compare le brut et le montage de Julien mot à mot ; un passage retiré d'au moins 3 mots ou 1 s devient un exemple, dans `platformdirs.user_data_dir("podcleaner-editor")/cut_examples.jsonl` (hors du dépôt) ; `run` ne montre jamais à Claude les exemples tirés du brut qu'il traite (empreinte du fichier) |
-| `--dry-run` | Rapport et timecodes, aucun audio écrit |
+| Platforms | macOS and Windows; paths through `pathlib`, never a hard-coded path; text in `encoding="utf-8"` |
+| Without Claude | Everything works without Claude: every call has a fixed-rule fallback |
+| Access to Claude | Built-in account only: the logged-in Claude Code CLI (subscription), never an API key nor the `anthropic` SDK. The CLI is launched without tools, without a kept session, without settings or MCP, from a temporary folder, without `ANTHROPIC_API_KEY`; an error stops asking it for the rest of the run (same behaviour as podcleaner-clips) |
+| Recording layouts | `separate`: two voice WAVs; `mixed`: one stereo WAV of both voices; in both, a film WAV if there is one (`--film` optional: without a film, no clips, no film gain, no `.film.wav`). With `mixed`, no overlaps, "euh" removed only when no other speech at the same time, one processing chain |
+| Raw format | WAV only |
+| Episode length | About 2 h 10: analysis on a 16 kHz mono copy, never the full-resolution audio in memory |
+| Silences | Any silence > 1 s where every track is quiet is brought down to ~0.4 s, with a fade |
+| Overlaps | Timecode only, no volume change |
+| Sound | Per voice track: DeepFilterNet 3 in two passes (noise and reverb; `[sound] denoise_passes`, chosen by ear by Julien on 29 Nov 2026: some reverb is left after one) then ffmpeg filters (high-pass, EQ, compressor, `[sound] filters`); the film brought to the voices' level (its own gain), then a shared gain and a linked limiter (one envelope over every track, set 0.5 dB below the ceiling) for a mix at -16 LUFS and -1 dBTP; the edit file says what the limiter did; `### Sound` section with before/after measures; WPE set aside; Python 3.11 only (DeepFilterNet); test bench against a single raw / Auphonic pair for now |
+| Outputs | Tracks cut at the same points to the sample with a 30 ms crossfade at each join (`<name>.<voice>.wav`, `<name>.film.wav`), stereo mix `<name>.mix.wav` (sum of the written tracks, in float, before the tracks are clipped to integers), one `.md` edit file (Timecodes + Report), MIDI markers (`<name>.markers.mid`) and in the mix WAV; written under a temporary name then renamed, disk space checked |
+| Gate | On each voice track (not the film), like Logic's Strip Silence: -30 dB, 0.5 s, attack 10 ms, release 0.1 s (`[gate]`), decided on the level with the bleed test, computed by `analyze()`; values not yet checked by ear |
+| Analyses | Always on the original audio; the cut map moves the timecodes onto the final audio |
+| Claude's opinions | During the analysis, one kind of question at a time, in batches: "euh" to keep, overlaps to set aside (separate tracks), spoken instructions the rules missed, then cut suggestions (transcript in ~15 min slices overlapping by ~1 min); a suggestion is a `Suggestion` marker (kind, confidence `sure`/`maybe`, reason), never a cut; `Theme song` marker at the end of the opening sentence; answers kept in `<name>.claude.json`; if Claude stops on the way, the slices received stay and the report says which are missing; `### Claude's opinions` section (status, calls, time, tokens, opinions); sound settings by Claude not done yet (after the M4 listening test) |
+| Cut examples | `pedit learn` compares Julien's raw and edit word by word; a removed passage of at least 3 words or 1 s becomes an example, in `platformdirs.user_data_dir("podcleaner-editor")/cut_examples.jsonl` (outside the repository); `run` never shows Claude the examples taken from the raw it is processing (file fingerprint) |
+| `--dry-run` | Report and timecodes, no audio written |
 
-## Interface de la CLI
+## CLI interface
 
-| Sujet | Décision |
+| Topic | Decision |
 | --- | --- |
-| Paquet / commande | `podcleaner_editor` / `podcleaner-editor` et son alias `pedit` (`init`, `run`, `learn`, `config [--path]`, `version`, `--version`). Installation : `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
-| Bannière | Nom en pixel art (demi-blocs, lettres #fbf2f1 sur pastille #94380c, couleurs du podcast, comme podcleaner-clips) au début de `init`, `run` et de la commande seule ; jamais hors terminal ; `--no-banner` ou `PODCLEANER_EDITOR_NO_BANNER=1` ; titre sur une ligne si le terminal est trop étroit ou ne sait pas afficher les blocs |
-| Assistant `init` | Pose les questions (dossier de sortie, forme d'enregistrement, prénoms des voix, Claude) et écrit le modèle commenté avec les réponses ; valeurs actuelles proposées par défaut, remplacement après confirmation, écriture atomique ; hors terminal ou `--no-input` : modèle commenté sans questions |
-| Configuration | TOML dans `platformdirs.user_config_dir("podcleaner-editor")/config.toml`, remplaçable par `--config` ou `PODCLEANER_EDITOR_CONFIG` |
-| Erreurs | `EditorError` : message `Error: …` sur stderr, code de sortie 2, jamais de trace Python |
+| Package / command | `podcleaner_editor` / `podcleaner-editor` and its alias `pedit` (`init`, `run`, `learn`, `config [--path]`, `version`, `--version`). Install: `uv tool install git+https://github.com/IvesPower/podcleaner-editor` |
+| Banner | Name in pixel art (half blocks, #fbf2f1 letters on a #94380c badge, the podcast's colours, like podcleaner-clips) at the start of `init`, `run` and the bare command; never outside a terminal; `--no-banner` or `PODCLEANER_EDITOR_NO_BANNER=1`; one-line title if the terminal is too narrow or cannot show the blocks |
+| `init` wizard | Asks the questions (output folder, optional raw recordings folder, recording layout, voice names, Claude) and writes the commented template with the answers; current values offered as defaults, replacement after confirmation, atomic write; outside a terminal or with `--no-input`: commented template without questions |
+| Configuration | TOML in `platformdirs.user_config_dir("podcleaner-editor")/config.toml`, overridden by `--config` or `PODCLEANER_EDITOR_CONFIG` |
+| Errors | `EditorError`: message `Error: …` on stderr, exit code 2, never a Python traceback |
 
-## Réglages validés sur l'enregistrement de test
+## Settings checked on the test recording
 
-`samples/pedit` (75 s, Julien et Franck, gate au silence numérique entre les phrases), relu avec Julien le 22 nov. 2026 :
+`samples/pedit` (75 s, Julien and Franck, gated to digital silence between sentences), reviewed with Julien on 22 Nov 2026:
 
-| Réglage | Valeur | Pourquoi |
+| Setting | Value | Why |
 | --- | --- | --- |
-| `[overlaps] min_s` | 0,15 s | Les trois tentatives de Franck durent 0,17 à 0,6 s ; la règle signale large, Claude (M5) écartera les relances |
-| `[overlaps] floor_hold_s` | 0,5 s | Julien reprend 0,5 s après la dernière tentative |
-| `[overlaps] merge_gap_s` | 0,5 s | Une pause de 0,3 s de Julien ne termine pas son tour |
-| `[levels] own_speech_gap_s` | 0,2 s | Le filtre de repisse, trame par trame, coupe entre les syllabes |
-| Bruit de fond | silence numérique exclu | Sinon plancher à -120 dB et chaque souffle compte comme un son fort |
-| Marqueurs vocaux (`[markers]`) | appel explicite en début de phrase : « dis Claude » (« dis » en début de phrase, une hésitation devant ne compte pas) ou « Claude » suivi d'une virgule ou d'une pause ; puis verbe d'action (`cut_words`, `clip_words`) ; `min_score` 80, `pause_s` 0,5 s, `max_s` 15 s mesuré depuis « dis » ; la consigne reste dans l'audio (`cut_instructions = false`), Julien la coupe lui-même ; marqueurs MIDI et WAV nommés par leur seul type (`Requested cut`, `Hesitation`…) | Sur l'enregistrement de test, Julien donne des consignes parlées (« Dis Claude, on va couper ce passage-là… »), pas des phrases fixes ; règle choisie par Julien le 22 nov. 2026, appel explicite décidé le 23 nov. 2026 pour qu'un prénom (« Claude Chabrol ») ne compte pas ; après écoute le 28 nov. 2026, couper la consigne rendait le passage incompréhensible |
-| Hésitations (`[hesitations]`) | valeurs par défaut | Les 6 « euh » trouvés sont tous ceux que Julien entend |
+| `[overlaps] min_s` | 0.15 s | Franck's three attempts last 0.17 to 0.6 s; the rule flags widely, Claude (M5) sets the backchannels aside |
+| `[overlaps] floor_hold_s` | 0.5 s | Julien goes on 0.5 s after the last attempt |
+| `[overlaps] merge_gap_s` | 0.5 s | A 0.3 s pause by Julien does not end his turn |
+| `[levels] own_speech_gap_s` | 0.2 s | The bleed filter, frame by frame, cuts between syllables |
+| Noise floor | digital silence left out | Otherwise a floor at -120 dB and every breath counts as a loud sound |
+| Spoken markers (`[markers]`) | an explicit call at the start of a sentence: « dis Claude » (« dis » at the start of a sentence, a hesitation before it does not count) or « Claude » followed by a comma or a pause; then an action verb (`cut_words`, `clip_words`); `min_score` 80, `pause_s` 0.5 s, `max_s` 15 s measured from « dis »; the instruction stays in the audio (`cut_instructions = false`), Julien cuts it himself; MIDI and WAV markers named by their type only (`Requested cut`, `Hesitation`…) | On the test recording, Julien gives spoken instructions (« Dis Claude, on va couper ce passage-là… »), not fixed phrases; rule chosen by Julien on 22 Nov 2026, explicit call decided on 23 Nov 2026 so that a first name (« Claude Chabrol ») does not count; after listening on 28 Nov 2026, cutting the instruction made the passage hard to follow |
+| Hesitations (`[hesitations]`) | defaults | The 6 "euh" found are all those Julien hears |
 
-Résultat attendu : 3 chevauchements (47,7 s, 50,2 s, 50,8 s), 1 extrait de film (62,3 – 67,4 s), 3 marqueurs (18,7 s Clip to add, 27,6 s Requested cut, 40,3 s Requested cut, consignes gardées dans l'audio), 3 « euh » coupés sur Julien (13,2 s, 26,9 s, 39,7 s) et 3 signalés sur Franck (48,0 s, 50,9 s, 51,3 s, parole de Julien en même temps, marqueurs `Hesitation`), 5 blancs raccourcis (6,8 s retirées) ; vérifié par les tests lents de `tests/test_pipeline.py`.
+Expected result: 3 overlaps (47.7 s, 50.2 s, 50.8 s), 1 film clip (62.3 – 67.4 s), 3 markers (18.7 s Clip to add, 27.6 s Requested cut, 40.3 s Requested cut, instructions kept in the audio), 3 "euh" cut on Julien (13.2 s, 26.9 s, 39.7 s) and 3 flagged on Franck (48.0 s, 50.9 s, 51.3 s, Julien speaking at the same time, `Hesitation` markers), 5 silences shortened (6.8 s removed); checked by the slow tests in `tests/test_pipeline.py`.
 
-## Points de vigilance
+## Watch out for
 
-- **Repisse entre micros** : une voix ne compte comme active que si elle dépasse l'autre de `bleed_margin_db`.
-- **Rires et respirations** : un blanc exige aussi qu'aucune piste ne dépasse son bruit de fond + 12 dB.
-- **Temps de calcul** : on ne transcrit que les passages actifs.
-- **Reproductibilité** : les avis de Claude sont écrits dans le fichier de montage.
-- **Tests** : les tests rapides n'utilisent ni modèle ni réseau ni la vraie CLI `claude` (Claude désactivé par défaut, un faux exécutant joue la CLI ; ffmpeg est permis) ; l'audio de test est généré dans `tmp_path`, sauf les courts extraits de parole de `tests/data/`.
+- **Bleed between microphones**: a voice only counts as active if it is louder than the other by `bleed_margin_db`.
+- **Laughs and breaths**: a silence also requires that no track goes above its noise floor + 12 dB.
+- **Computing time**: only the active passages are transcribed.
+- **Reproducibility**: Claude's opinions are written into the edit file.
+- **Tests**: the fast tests use no model, no network and not the real `claude` CLI (Claude turned off by default, a fake runner plays the CLI; ffmpeg is allowed); test audio is generated in `tmp_path`.
 
 ## graphify
 

@@ -46,7 +46,32 @@ Le code tourne sur macOS et Windows : utilise `pathlib`, jamais de chemin en dur
 
 La documentation existe en anglais et en français. Les fichiers anglais n'ont pas de suffixe (`README.md`), les fichiers français finissent par `.fr.md` (`README.fr.md`). Si tu modifies l'un, mets l'autre à jour dans la même PR, ou indique dans la PR que la traduction est à faire. Le cahier des charges a été écrit en français : [`docs/spec.fr.md`](docs/spec.fr.md) fait foi, [`docs/spec.md`](docs/spec.md) en est la traduction.
 
-## Travailler avec Claude Code (graphify)
+## Développer avec Claude Code
+
+Le dépôt est prêt pour [Claude Code](https://claude.com/claude-code) : ouvre le dossier, accepte la demande de confiance, et Claude Code lit les règles du projet dans `CLAUDE.md` (anglais ; `CLAUDE.fr.md` est sa version française) et les réglages partagés de `.claude/settings.json`.
+
+**Plugins.** `.claude/settings.json` liste les plugins avec lesquels le projet se développe, et leurs marketplaces. Claude Code les propose une fois le dossier accepté ; installe-les une fois pour ce projet :
+
+```bash
+claude plugin install superpowers@superpowers-marketplace --scope project
+claude plugin install feature-dev@claude-plugins-official --scope project
+claude plugin install python-development@claude-code-workflows --scope project
+claude plugin install skill-creator@claude-plugins-official --scope project
+```
+
+**Serveurs MCP.** `.mcp.json` déclare GitHub (il lit la variable d'environnement `GITHUB_PERSONAL_ACCESS_TOKEN`), Context7 (documentation à jour des bibliothèques) et Hugging Face (modèles audio). Sans le jeton, seul le serveur GitHub ne se connecte pas.
+
+**Hooks.** Après chaque modification d'un fichier `.py`, `.claude/hooks/python_checks.py` lance Ruff et les tests rapides et montre à Claude ce qui a échoué. Les hooks graphify (plus bas) orientent Claude vers le graphe du code. Sans `uv` ou sans `graphify`, le hook affiche une erreur qui ne bloque pas ; Claude Code marche normalement.
+
+**Skills.**
+
+- `pre-edit` (`skills/pre-edit/`) : le skill que les utilisateurs reçoivent avec le plugin. Pour essayer la version de ta copie, lance Claude Code avec `claude --plugin-dir .` (puis `/reload-plugins` après une modification).
+- `test-rapide` (`.claude/skills/`) : la vraie CLI sur des épisodes générés, dans chaque forme, et sur `samples/pedit` si tu l'as. À lancer avant une PR qui touche la chaîne, le montage, le son ou la CLI.
+- `compat-windows` (`.claude/skills/`) : analyse du code, ffmpeg, le test de bout en bout dans un dossier accentué, la CI Windows. À lancer avant chaque version.
+
+**Comment se construit un jalon.** Une conception dans `docs/superpowers/specs/` (anglais et français), puis un plan dans `docs/superpowers/plans/` (anglais et français), puis les tâches une à une, chaque test écrit et vu en échec avant le code, une PR par partie du plan. Le plugin Superpowers porte cette façon de faire (brainstorming, writing-plans, executing-plans).
+
+### graphify
 
 Le dépôt contient une configuration [graphify](https://github.com/Graphify-Labs/graphify) pour Claude Code : un graphe de connaissances du code que Claude interroge au lieu de relire les fichiers, ce qui réduit le contexte de chaque session. Le code est analysé en local avec tree-sitter ; rien n'est envoyé sur le réseau.
 
