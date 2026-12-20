@@ -40,6 +40,13 @@ uv tool install git+https://github.com/IvesPower/podcleaner-editor
 
 `podcleaner-editor` et son alias court `pedit` sont la même commande. Le programme s'affiche en anglais. Dans un terminal, il commence par son titre en pixel art (`--no-banner` ou `PODCLEANER_EDITOR_NO_BANNER=1` pour le masquer).
 
+Pour pré-monter depuis [Claude Code](https://claude.com/claude-code) en langage courant, ajoute aussi le plugin (facultatif, la CLI marche seule) :
+
+```bash
+claude plugin marketplace add IvesPower/podcleaner-editor
+claude plugin install podcleaner-editor@podcleaner-editor
+```
+
 ## Configurer
 
 ```bash
@@ -48,7 +55,7 @@ pedit config          # affiche la configuration telle qu'elle est lue, défauts
 pedit config --path   # seulement l'emplacement du fichier
 ```
 
-`pedit init` demande le dossier des épisodes montés, ta façon d'enregistrer (un fichier par voix, ou les deux voix sur un fichier stéréo), les prénoms des deux voix, et s'il faut utiliser Claude ; il vérifie que Claude Code est installé et connecté. Tes réponses actuelles sont proposées par défaut quand tu le relances. Tous les autres réglages sont dans le fichier, commentés. `pedit init --no-input` écrit le fichier commenté sans poser de questions.
+`pedit init` demande le dossier des épisodes montés, le dossier où tu exportes les enregistrements bruts (facultatif, utilisé par le skill Claude Code), ta façon d'enregistrer (un fichier par voix, ou les deux voix sur un fichier stéréo), les prénoms des deux voix, et s'il faut utiliser Claude ; il vérifie que Claude Code est installé et connecté. Tes réponses actuelles sont proposées par défaut quand tu le relances. Tous les autres réglages sont dans le fichier, commentés. `pedit init --no-input` écrit le fichier commenté sans poser de questions.
 
 ## Lancer
 
@@ -95,6 +102,10 @@ Un épisode de 2 h 10 pèse environ 2,3 Go par piste. Le traitement du son deman
 Chaque piste de voix passe deux fois par DeepFilterNet 3 (bruit et réverb courte ; `[sound] denoise_passes`, 2 par défaut, choisi à l'oreille), puis par des filtres ffmpeg (passe-haut, EQ, compresseur) ; le film n'est pas traité, seulement mis au niveau et limité : son propre gain l'amène au volume des voix, pour que ses extraits passent au niveau de la parole (aucun gain quand l'analyse n'a trouvé aucun extrait de film). Puis un limiteur sur chaque piste, et un autre lié entre elles pour que le mixage reste leur somme, permettent à un seul gain, commun à toutes les pistes et au mixage, d'amener le mixage à -16 LUFS sans dépasser -1 dBTP ; quand le pic réel l'arrête avant la cible, le fichier de montage le dit. Le premier lancement télécharge une fois le modèle DeepFilterNet. `--dry-run` ne fait aucun traitement du son.
 
 La section `### Sound` du fichier de montage donne la chaîne, le gain du film, le gain commun, ce que le limiteur lié a baissé (passages, secondes, baisse la plus forte), et le volume et le pic réel de chaque fichier avant et après. La section `[sound]` de la configuration la règle : `enabled`, `denoise` (`false` garde les seuls filtres ffmpeg), `filters` (la chaîne de filtres ffmpeg, à régler à l'oreille), `target_lufs` (-16,0) et `true_peak_db` (-1,0).
+
+## Pré-monter depuis Claude Code
+
+Avec le plugin installé, demande à Claude Code en langage courant : « pré-monte le dernier épisode », « pre-edit yesterday's episode ». Le skill `pre-edit` trouve les fichiers WAV (ceux que tu nommes, sinon les plus récents du dossier des enregistrements bruts réglé par `pedit init`), déduit la forme d'enregistrement et s'il y a une piste film, te montre la commande `pedit run` et attend ton accord. Puis il la lance et résume en quelques lignes : les fichiers écrits, les marqueurs par type, l'état de Claude, les avertissements, et l'import dans Logic Pro. Il ne modifie jamais ta configuration ni tes fichiers.
 
 ## Claude, en option
 
