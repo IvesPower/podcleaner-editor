@@ -30,3 +30,34 @@ def test_plugin_version_matches_package():
     plugin = _json(".claude-plugin/plugin.json")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert plugin["version"] == project["project"]["version"]
+
+
+def _skill() -> tuple[dict[str, str], str]:
+    text = (ROOT / "skills/pre-edit/SKILL.md").read_text(encoding="utf-8")
+    assert text.startswith("---\n")
+    head, body = text[4:].split("\n---\n", 1)
+    fields = dict(line.split(": ", 1) for line in head.splitlines() if ": " in line)
+    return fields, body
+
+
+def test_skill_frontmatter():
+    fields, _ = _skill()
+    assert fields["name"] == "pre-edit"
+    description = fields["description"]
+    assert len(description) < 1024
+    assert "pre-edit" in description and "pré-monte" in description
+
+
+def test_skill_uses_only_real_options():
+    import re
+
+    import typer
+
+    from podcleaner_editor.cli import app
+
+    run = typer.main.get_command(app).commands["run"]
+    options = {opt for param in run.params for opt in param.opts if opt.startswith("--")}
+    _, body = _skill()
+    used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", body))
+    used -= {"--config", "--version", "--help"}  # global or documented elsewhere
+    assert used and used <= options, used - options
