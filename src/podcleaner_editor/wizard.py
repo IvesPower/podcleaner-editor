@@ -92,6 +92,23 @@ def _ask_claude(current: bool) -> bool:
     return typer.confirm("Use Claude when it is available?", default=current)
 
 
+def _ask_episodes_dir(current: Path | None) -> Path | None:
+    """The folder the raw recordings are exported to; empty keeps none. Not created here."""
+    while True:
+        answer = typer.prompt(
+            "Folder where you export the raw recordings (Enter to skip)",
+            default=str(current) if current else "",
+            show_default=current is not None,
+        )
+        if not answer.strip():
+            return None
+        path = _absolute(answer)
+        if path.exists() and not path.is_dir():
+            typer.echo(f"{path} is a file, not a folder.")
+            continue
+        return path
+
+
 def run_wizard(path: Path) -> None:
     """Asks the questions, then writes `path` (after a confirmation if it exists)."""
     current = _current(path)
@@ -101,6 +118,7 @@ def run_wizard(path: Path) -> None:
     answers = replace(
         current,
         output_dir=_ask_output_dir(current.output_dir),
+        episodes_dir=_ask_episodes_dir(current.episodes_dir),
         layout=_ask_layout(current.layout),
         speakers=_ask_speakers(current.speakers),
     )

@@ -40,6 +40,13 @@ uv tool install git+https://github.com/IvesPower/podcleaner-editor
 
 `podcleaner-editor` and its short alias `pedit` are the same command. In a terminal, it starts with its pixel-art title (`--no-banner` or `PODCLEANER_EDITOR_NO_BANNER=1` to hide it).
 
+To pre-edit from [Claude Code](https://claude.com/claude-code) in plain words, add the plugin too (optional, the CLI works on its own):
+
+```bash
+claude plugin marketplace add IvesPower/podcleaner-editor
+claude plugin install podcleaner-editor@podcleaner-editor
+```
+
 ## Configure
 
 ```bash
@@ -48,7 +55,7 @@ pedit config          # shows the configuration as read, defaults included
 pedit config --path   # only where the file is
 ```
 
-`pedit init` asks for the folder of your edited episodes, how you record (one file per voice, or both voices on one stereo file), the first names of the two voices, and whether to use Claude; it checks that Claude Code is installed and logged in. Your current answers are offered as defaults when you run it again. Every other setting is in the file, commented. `pedit init --no-input` writes the commented file without questions.
+`pedit init` asks for the folder of your edited episodes, the folder where you export the raw recordings (optional, used by the Claude Code skill), how you record (one file per voice, or both voices on one stereo file), the first names of the two voices, and whether to use Claude; it checks that Claude Code is installed and logged in. Your current answers are offered as defaults when you run it again. Every other setting is in the file, commented. `pedit init --no-input` writes the commented file without questions.
 
 ## Run
 
@@ -95,6 +102,10 @@ A 2 h 10 episode weighs about 2.3 GB per track. The sound stage also needs float
 Each voice track goes through DeepFilterNet 3 twice (noise and short reverb; `[sound] denoise_passes`, 2 by default, chosen by ear), then ffmpeg filters (high-pass, EQ, compressor); the film is not processed, only levelled and limited: its own gain brings it to the voices' loudness, so its clips play at the level of the speech (no gain when the analysis found no film clip). Then a limiter on each track, and one linked across them so the mix stays their sum, let one gain, shared by every track and the mix, bring the mix to -16 LUFS without passing -1 dBTP; when the true peak stops it short of the target, the edit file says so. The first run downloads the DeepFilterNet model once. `--dry-run` does no sound processing.
 
 The `### Sound` section of the edit file gives the chain, the film gain, the shared gain, how much the linked limiter lowered (passages, seconds, deepest reduction), and the loudness and true peak of each file before and after. The `[sound]` section of the configuration sets it: `enabled`, `denoise` (`false` keeps the ffmpeg filters only), `filters` (the ffmpeg filter chain, to tune by ear), `target_lufs` (-16.0) and `true_peak_db` (-1.0).
+
+## Pre-edit from Claude Code
+
+With the plugin installed, ask Claude Code in plain words: "pre-edit the latest episode", "pré-monte l'épisode d'hier". The `pre-edit` skill finds the WAV files (those you name, else the newest in the folder of raw recordings set by `pedit init`), works out the layout and whether there is a film track, shows you the `pedit run` command and waits for your yes. Then it runs it and sums up in a few lines: the files written, the markers by type, Claude's status, any warning, and how to import into Logic Pro. It never changes your configuration or your files.
 
 ## Claude, optional
 

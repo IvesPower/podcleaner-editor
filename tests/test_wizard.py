@@ -20,7 +20,7 @@ def _init(path: Path, answers: str, *extra: str):
 
 def test_wizard_writes_answers(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
-    result = _init(path, f"{out}\ny\nmixed\nJulien\nFranck\ny\n")
+    result = _init(path, f"{out}\ny\n\nmixed\nJulien\nFranck\ny\n")
     assert result.exit_code == 0, result.output
     s = load_settings(path)
     assert s.output_dir == out and out.is_dir()
@@ -33,8 +33,8 @@ def test_wizard_writes_answers(tmp_path, interactive):
 def test_wizard_offers_current_values(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
     out.mkdir()
-    _init(path, f"{out}\nmixed\nJulien\nFranck\nn\n")
-    result = _init(path, "\n\n\n\n\ny\n")  # Enter keeps each value, then confirm replacing
+    _init(path, f"{out}\n\nmixed\nJulien\nFranck\nn\n")
+    result = _init(path, "\n\n\n\n\n\ny\n")  # Enter keeps each value, then confirm replacing
     assert result.exit_code == 0, result.output
     s = load_settings(path)
     assert (s.output_dir, s.layout, s.speakers, s.claude_enabled) == (
@@ -48,7 +48,7 @@ def test_wizard_offers_current_values(tmp_path, interactive):
 def test_wizard_rejects_an_unknown_layout(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
     out.mkdir()
-    result = _init(path, f"{out}\nstereo\nseparate\nJulien\nFranck\ny\n")
+    result = _init(path, f"{out}\n\nstereo\nseparate\nJulien\nFranck\ny\n")
     assert result.exit_code == 0, result.output
     assert "Answer separate or mixed." in result.output
     assert load_settings(path).layout == "separate"
@@ -58,7 +58,7 @@ def test_wizard_keeps_file_when_replace_refused(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
     out.mkdir()
     path.write_text("[silences]\ntarget_s = 0.6\n", encoding="utf-8")
-    result = _init(path, f"{out}\nseparate\nJulien\nFranck\ny\nn\n")
+    result = _init(path, f"{out}\n\nseparate\nJulien\nFranck\ny\nn\n")
     assert result.exit_code == 1
     assert "Nothing was written." in result.output
     assert path.read_text(encoding="utf-8") == "[silences]\ntarget_s = 0.6\n"
@@ -68,7 +68,7 @@ def test_wizard_keeps_settings_it_does_not_ask(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
     out.mkdir()
     path.write_text("[silences]\ntarget_s = 0.6\n", encoding="utf-8")
-    _init(path, f"{out}\nseparate\nJulien\nFranck\ny\ny\n")
+    _init(path, f"{out}\n\nseparate\nJulien\nFranck\ny\ny\n")
     assert load_settings(path).silence_target_s == 0.6
 
 
@@ -76,7 +76,7 @@ def test_wizard_warns_when_claude_code_is_missing(tmp_path, interactive, monkeyp
     monkeypatch.setattr(wizard.claude_cli, "find_cli", lambda: None)
     out = tmp_path / "Episodes"
     out.mkdir()
-    result = _init(tmp_path / "config.toml", f"{out}\nseparate\nJulien\nFranck\ny\n")
+    result = _init(tmp_path / "config.toml", f"{out}\n\nseparate\nJulien\nFranck\ny\n")
     assert "Claude Code is not installed" in result.output
 
 
@@ -84,7 +84,7 @@ def test_wizard_warns_when_claude_code_is_logged_out(tmp_path, interactive, monk
     monkeypatch.setattr(wizard.claude_cli, "cli_logged_in", lambda c: False)
     out = tmp_path / "Episodes"
     out.mkdir()
-    result = _init(tmp_path / "config.toml", f"{out}\nseparate\nJulien\nFranck\ny\n")
+    result = _init(tmp_path / "config.toml", f"{out}\n\nseparate\nJulien\nFranck\ny\n")
     assert "claude auth login" in result.output
 
 
@@ -156,6 +156,23 @@ def test_config_shows_values(tmp_path):
 
 def test_wizard_says_the_film_track_is_optional(tmp_path, interactive):
     out, path = tmp_path / "Episodes", tmp_path / "config.toml"
-    result = _init(path, f"{out}\ny\nmixed\nJulien\nFranck\ny\n")
+    result = _init(path, f"{out}\ny\n\nmixed\nJulien\nFranck\ny\n")
     assert "one stereo WAV with both voices (plus the film track, if any)" in result.output
     assert "[--film <film.wav>]" in result.output
+
+
+def test_wizard_asks_the_episodes_folder(tmp_path, interactive):
+    out, rec, path = tmp_path / "Episodes", tmp_path / "Raw", tmp_path / "config.toml"
+    rec.mkdir()
+    result = _init(path, f"{out}\ny\n{rec}\nmixed\nJulien\nFranck\ny\n")
+    assert result.exit_code == 0, result.output
+    assert "Folder where you export the raw recordings (Enter to skip)" in result.output
+    assert load_settings(path).episodes_dir == rec
+
+
+def test_wizard_episodes_folder_may_be_skipped(tmp_path, interactive):
+    out, path = tmp_path / "Episodes", tmp_path / "config.toml"
+    result = _init(path, f"{out}\ny\n\nmixed\nJulien\nFranck\ny\n")
+    assert result.exit_code == 0, result.output
+    assert load_settings(path).episodes_dir is None
+    assert '# episodes_dir = "/path/to/folder"' in path.read_text(encoding="utf-8")

@@ -256,3 +256,27 @@ def test_loose_score_read_from_toml(tmp_path):
     assert load_settings(path).marker_loose_score == 50.0
     path = _write(tmp_path / "d.toml", render_template(settings_values(Settings())))
     assert load_settings(path) == Settings()
+
+
+def test_episodes_dir_is_read(tmp_path):
+    s = load_settings(_write(tmp_path / "c.toml", '[paths]\nepisodes_dir = "~/Recordings"\n'))
+    assert s.episodes_dir == Path("~/Recordings").expanduser()
+    assert Settings().episodes_dir is None
+
+
+def test_episodes_dir_must_be_a_path(tmp_path):
+    with pytest.raises(EditorError, match="episodes_dir"):
+        load_settings(_write(tmp_path / "c.toml", "[paths]\nepisodes_dir = 3\n"))
+
+
+def test_episodes_dir_may_be_missing(tmp_path):
+    missing = tmp_path / "gone"
+    text = f'[paths]\nepisodes_dir = "{missing.as_posix()}"\n'
+    s = load_settings(_write(tmp_path / "c.toml", text))
+    assert s.episodes_dir == missing
+
+
+def test_template_round_trips_episodes_dir(tmp_path):
+    values = settings_values(replace(Settings(), episodes_dir=tmp_path / "Enregistrements"))
+    path = _write(tmp_path / "c.toml", render_template(values))
+    assert load_settings(path).episodes_dir == tmp_path / "Enregistrements"

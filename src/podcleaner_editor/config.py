@@ -22,6 +22,7 @@ LAYOUTS: tuple[str, ...] = get_args(Layout)
 @dataclass(frozen=True)
 class Settings:
     output_dir: Path | None = None
+    episodes_dir: Path | None = None
     layout: Layout = "separate"
     speakers: tuple[str, str] = ("Voice A", "Voice B")
     silence_min_s: float = 1.0
@@ -97,6 +98,10 @@ class Settings:
 # The order here is the order of the template.
 _KEYS: dict[tuple[str, str], tuple[str, str]] = {
     ("paths", "output_dir"): ("output_dir", "Folder where each episode gets its own subfolder."),
+    ("paths", "episodes_dir"): (
+        "episodes_dir",
+        "Folder where the raw recordings are exported (used by the pre-edit skill).",
+    ),
     ("recording", "layout"): (
         "layout",
         '"separate": one WAV per voice; "mixed": one stereo WAV with both voices.',
@@ -293,7 +298,7 @@ def _check_single_words(value: str | tuple[str, ...], label: str) -> None:
 
 def _convert(name: str, raw: Any, label: str) -> Any:
     default = getattr(_DEFAULTS, name)
-    if name == "output_dir":
+    if name in ("output_dir", "episodes_dir"):
         if not isinstance(raw, str) or not raw.strip():
             raise EditorError(f"{label} must be a folder path")
         return Path(raw).expanduser()

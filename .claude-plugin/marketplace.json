@@ -1,0 +1,12 @@
+{
+  "name": "podcleaner-editor",
+  "description": "podcleaner-editor's Claude Code plugin: pre-edit a podcast episode.",
+  "owner": { "name": "Julien Gaudet", "url": "https://github.com/IvesPower" },
+  "plugins": [
+    {
+      "name": "podcleaner-editor",
+      "source": "./plugins/podcleaner-editor",
+      "description": "Pre-edit a podcast episode with the podcleaner-editor CLI from Claude Code."
+    }
+  ]
+}
