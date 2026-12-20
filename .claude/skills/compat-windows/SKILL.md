@@ -10,7 +10,7 @@ The tool is developed on macOS but must work the same on Windows. The usual brea
 ## 1. Scan the code
 
 ```bash
-uv run python .claude/skills/compat-windows/scripts/check_windows_compat.py src skills .claude/skills
+uv run python .claude/skills/compat-windows/scripts/check_windows_compat.py src plugins .claude/skills
 ```
 
 Each problem is printed as `file:line: message`; exit code 1 when something is found. Fix by adding `encoding="utf-8"` (or `"utf-8-sig"` for files a user may have saved with a BOM), taking the path from the configuration or building it with `pathlib`, and passing a list of arguments instead of `shell=True`. A fix gets a test, like any change.

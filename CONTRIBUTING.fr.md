@@ -65,7 +65,7 @@ claude plugin install skill-creator@claude-plugins-official --scope project
 
 **Skills.**
 
-- `pre-edit` (`skills/pre-edit/`) : le skill que les utilisateurs reçoivent avec le plugin. Pour essayer la version de ta copie, lance Claude Code avec `claude --plugin-dir .` (puis `/reload-plugins` après une modification).
+- `pre-edit` (`plugins/podcleaner-editor/skills/pre-edit/`) : le skill que les utilisateurs reçoivent avec le plugin. Pour essayer la version de ta copie, lance Claude Code avec `claude --plugin-dir plugins/podcleaner-editor` (puis `/reload-plugins` après une modification).
 - `test-rapide` (`.claude/skills/`) : la vraie CLI sur des épisodes générés, dans chaque forme, et sur `samples/pedit` si tu l'as. À lancer avant une PR qui touche la chaîne, le montage, le son ou la CLI.
 - `compat-windows` (`.claude/skills/`) : analyse du code, ffmpeg, le test de bout en bout dans un dossier accentué, la CI Windows. À lancer avant chaque version.
 
