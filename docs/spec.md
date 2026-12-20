@@ -27,12 +27,12 @@ The tool runs on macOS and Windows and is published as open source on GitHub. It
 
 ## Accepted recording layouts
 
-An episode comes in one of two layouts, always with the film track on its own:
+An episode comes in one of two layouts, with the film track on its own when there is one (it may be missing: voices only):
 
 | Layout | Files | What changes |
 | --- | --- | --- |
-| Separate tracks (`separate`) | One WAV per voice (two) + the film track WAV | All the processing described here |
-| Mixed voices (`mixed`) | One stereo WAV holding both voices + the film track WAV | See below |
+| Separate tracks (`separate`) | One WAV per voice (two) + the film track WAV, if any | All the processing described here |
+| Mixed voices (`mixed`) | One stereo WAV holding both voices + the film track WAV, if any | See below |
 
 With mixed voices, the two people cannot be told apart:
 
@@ -75,7 +75,7 @@ Points to watch, for episodes of about 2 h 10:
 
 ## Outputs
 
-- **Final tracks**: one processed track per person (or the voices track, when they come mixed) and the film track, cut at the same points, to the sample, with a crossfade at every join, to stay in sync and ready to drop into the editing software. Each voice track goes through the gate first. A stereo mix (sum of the tracks) is also produced; the voices go through the studio sound first, the film gets its own gain to the voices' level, and every track and the mix share one gain. Files: `<name>.<voice>.wav` (one per voice), `<name>.film.wav`, `<name>.mix.wav`, `<name>.markers.mid`, next to `<name>.edit.md`. Without `--dry-run` only.
+- **Final tracks**: one processed track per person (or the voices track, when they come mixed) and the film track (when there is one), cut at the same points, to the sample, with a crossfade at every join, to stay in sync and ready to drop into the editing software. Each voice track goes through the gate first. A stereo mix (sum of the tracks) is also produced; the voices go through the studio sound first, the film gets its own gain to the voices' level, and every track and the mix share one gain. Files: `<name>.<voice>.wav` (one per voice), `<name>.film.wav`, `<name>.mix.wav`, `<name>.markers.mid`, next to `<name>.edit.md`. Without `--dry-run` only.
 - **Edit file (.md)**: a single Markdown file per episode, in English, in two parts.
   - Timecodes: each event with its type (requested cut, clip to add, film clip, overlap, suggestion), the timecode on the original audio and on the final audio, and the reason.
   - Report: measurements before and after (LUFS, true peak) per track, the number of silences and hesitations removed, the "uh"s flagged but not cut, and the opinions Claude gave.
@@ -89,7 +89,7 @@ The first version does not do the creative editing (choice of clips, order of se
 
 | Topic | Decision |
 | --- | --- |
-| Recording | Always two people, plus the film track on its own: one track per person, or one stereo track holding both voices |
+| Recording | Always two people, plus the film track on its own when there is one: one track per person, or one stereo track holding both voices |
 | Raw format | WAV only, at the best recording quality |
 | Episode length | About 2 h 10 |
 | Film clips | Played live during the recording, on a separate track |

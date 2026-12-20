@@ -22,8 +22,8 @@ A command-line tool that does the repetitive part of editing a podcast episode, 
 
 | Layout | You give | Notes |
 | --- | --- | --- |
-| Separate tracks | one WAV per voice + the film track WAV | everything above |
-| Mixed voices | one stereo WAV holding both voices + the film track WAV | overlaps can't be detected or cut, an "uh" is only removed when nobody else speaks at the same time, one sound chain for both voices |
+| Separate tracks | one WAV per voice, plus the film track WAV if there is one | everything above |
+| Mixed voices | one stereo WAV holding both voices, plus the film track WAV if there is one | overlaps can't be detected or cut, an "uh" is only removed when nobody else speaks at the same time, one sound chain for both voices |
 
 ## Outputs
 
@@ -61,9 +61,14 @@ pedit run --voice julien.wav --voice franck.wav --film film.wav --out "Episode 4
 # Both voices on one stereo file
 pedit run --voice voices.wav --film film.wav --out "Episode 42"
 
+# Voices only, no film track
+pedit run --voice voices.wav --out "Episode 42"
+
 # Analysis only: the edit file, no audio
 pedit run --voice julien.wav --voice franck.wav --film film.wav --out "Episode 42" --dry-run
 ```
+
+`--film` is optional: without it, no film clips are looked for, there is no film gain and no `.film.wav` file, and the mix is the sum of the voices; the edit file says "Film track: none".
 
 This writes `Episode 42/Episode 42.edit.md`: the voice markers, the film clips and the attempts to talk over the other person, with their timecodes on the original and on the edited audio; then a report: the long silences and the "uh"s that will be removed, the "uh"s only flagged (with their timecodes and the words around them), and what was transcribed. `--name` sets the episode name (by default, the `--out` folder name). With an output folder set by `pedit init`, `--name "Episode 42"` is enough: the files go to `<output folder>/Episode 42/`.
 
@@ -72,7 +77,7 @@ Only the passages where someone speaks are transcribed, with Whisper (mlx-whispe
 It also writes, in the same folder:
 
 - `Episode 42.<voice>.wav`: one gated and cut track per voice (one for both voices if they come mixed), in the format of the raw files;
-- `Episode 42.film.wav`: the film track, cut at the same points, with no gate;
+- `Episode 42.film.wav`: the film track (when there is one), cut at the same points, with no gate;
 - `Episode 42.mix.wav`: the stereo mix, with the markers written in it;
 - `Episode 42.markers.mid`: the markers alone, in a MIDI file.
 

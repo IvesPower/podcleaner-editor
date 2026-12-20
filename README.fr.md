@@ -22,8 +22,8 @@ Le mode `--dry-run` écrit le rapport et les timecodes sans toucher à l'audio.
 
 | Forme | Tu fournis | À savoir |
 | --- | --- | --- |
-| Pistes séparées | un WAV par voix + le WAV de la piste film | tout ce qui précède |
-| Voix mélangées | un WAV stéréo avec les deux voix + le WAV de la piste film | les chevauchements ne peuvent être ni repérés ni coupés, un « euh » n'est retiré que si personne d'autre ne parle en même temps, une seule chaîne de son pour les deux voix |
+| Pistes séparées | un WAV par voix, plus le WAV de la piste film s'il y en a une | tout ce qui précède |
+| Voix mélangées | un WAV stéréo avec les deux voix, plus le WAV de la piste film s'il y en a une | les chevauchements ne peuvent être ni repérés ni coupés, un « euh » n'est retiré que si personne d'autre ne parle en même temps, une seule chaîne de son pour les deux voix |
 
 ## Sorties
 
@@ -61,9 +61,14 @@ pedit run --voice julien.wav --voice franck.wav --film film.wav --out "Episode 4
 # Les deux voix sur un seul fichier stéréo
 pedit run --voice voix.wav --film film.wav --out "Episode 42"
 
+# Les voix seules, sans piste film
+pedit run --voice voix.wav --out "Episode 42"
+
 # Analyse seule : le fichier de montage, sans audio
 pedit run --voice julien.wav --voice franck.wav --film film.wav --out "Episode 42" --dry-run
 ```
+
+`--film` est facultatif : sans lui, aucun extrait de film n'est cherché, il n'y a ni gain du film ni fichier `.film.wav`, et le mixage est la somme des voix ; le fichier de montage indique « Film track: none ».
 
 La commande écrit `Episode 42/Episode 42.edit.md` : les marqueurs vocaux, les extraits de film et les tentatives de parler par-dessus l'autre, avec leurs timecodes sur l'audio original et sur l'audio monté ; puis un rapport : les longs blancs et les « euh » qui seront retirés, les « euh » seulement signalés (avec leurs timecodes et les mots autour), et ce qui a été transcrit. `--name` donne le nom de l'épisode (par défaut, le nom du dossier `--out`). Avec un dossier de sortie réglé par `pedit init`, `--name "Episode 42"` suffit : les fichiers vont dans `<dossier de sortie>/Episode 42/`.
 
@@ -72,7 +77,7 @@ Seuls les passages où quelqu'un parle sont transcrits, avec Whisper (mlx-whispe
 La commande écrit aussi, dans le même dossier :
 
 - `Episode 42.<voix>.wav` : une piste par voix (une seule pour les deux voix si elles arrivent mélangées), passée à la porte et coupée, au format des bruts ;
-- `Episode 42.film.wav` : la piste film, coupée aux mêmes endroits, sans porte ;
+- `Episode 42.film.wav` : la piste film (s'il y en a une), coupée aux mêmes endroits, sans porte ;
 - `Episode 42.mix.wav` : le mixage stéréo, avec les marqueurs inscrits dedans ;
 - `Episode 42.markers.mid` : les marqueurs seuls, dans un fichier MIDI.
 

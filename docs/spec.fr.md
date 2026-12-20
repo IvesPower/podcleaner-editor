@@ -27,12 +27,12 @@ Le mode `--dry-run` produit le rapport et les timecodes sans modifier l'audio, p
 
 ## Formes d'enregistrement acceptées
 
-L'épisode arrive sous l'une de deux formes, toujours avec la piste film à part :
+L'épisode arrive sous l'une de deux formes, avec la piste film à part quand il y en a une (elle peut manquer : voix seules) :
 
 | Forme | Fichiers | Ce qui change |
 | --- | --- | --- |
-| Pistes séparées (`separate`) | Un WAV par voix (deux) + le WAV de la piste film | Tout le traitement décrit ici |
-| Voix mélangées (`mixed`) | Un WAV stéréo qui contient les deux voix + le WAV de la piste film | Voir ci-dessous |
+| Pistes séparées (`separate`) | Un WAV par voix (deux) + le WAV de la piste film, s'il y en a une | Tout le traitement décrit ici |
+| Voix mélangées (`mixed`) | Un WAV stéréo qui contient les deux voix + le WAV de la piste film, s'il y en a une | Voir ci-dessous |
 
 Avec les voix mélangées, on ne peut pas séparer les deux personnes :
 
@@ -75,7 +75,7 @@ Points de vigilance, pour des épisodes d'environ 2 h 10 :
 
 ## Sorties produites
 
-- **Pistes finales** : une piste traitée par personne (ou la piste des voix, si elles arrivent mélangées) et la piste film, coupées aux mêmes endroits, à l'échantillon près, avec un fondu enchaîné à chaque raccord, pour rester synchronisées et prêtes à glisser dans le logiciel de montage. Chaque piste de voix passe d'abord par la porte. Un mixage stéréo (somme des pistes) est aussi produit ; les voix passent d'abord par le son studio, le film reçoit son propre gain jusqu'au niveau des voix, et chaque piste comme le mixage reçoivent le même gain. Fichiers : `<nom>.<voix>.wav` (un par voix), `<nom>.film.wav`, `<nom>.mix.wav`, `<nom>.markers.mid`, avec `<nom>.edit.md`. Sans `--dry-run` seulement.
+- **Pistes finales** : une piste traitée par personne (ou la piste des voix, si elles arrivent mélangées) et la piste film (s'il y en a une), coupées aux mêmes endroits, à l'échantillon près, avec un fondu enchaîné à chaque raccord, pour rester synchronisées et prêtes à glisser dans le logiciel de montage. Chaque piste de voix passe d'abord par la porte. Un mixage stéréo (somme des pistes) est aussi produit ; les voix passent d'abord par le son studio, le film reçoit son propre gain jusqu'au niveau des voix, et chaque piste comme le mixage reçoivent le même gain. Fichiers : `<nom>.<voix>.wav` (un par voix), `<nom>.film.wav`, `<nom>.mix.wav`, `<nom>.markers.mid`, avec `<nom>.edit.md`. Sans `--dry-run` seulement.
 - **Fichier de montage (.md)** : un seul fichier Markdown par épisode, en anglais, en deux parties.
   - Timecodes : chaque événement avec son type (coupe demandée, extrait à ajouter, extrait de film, chevauchement, suggestion), le timecode sur l'audio original et sur l'audio final, et la raison.
   - Rapport : les mesures avant et après (LUFS, true peak) par piste, le nombre de blancs et d'hésitations retirés, les « euh » signalés sans être coupés, et les avis rendus par Claude.
@@ -89,7 +89,7 @@ La première version ne fait pas le montage créatif (choix des extraits, ordre 
 
 | Sujet | Décision |
 | --- | --- |
-| Enregistrement | Toujours deux personnes, plus la piste film à part : une piste par personne, ou une piste stéréo qui contient les deux voix |
+| Enregistrement | Toujours deux personnes, plus la piste film à part quand il y en a une : une piste par personne, ou une piste stéréo qui contient les deux voix |
 | Format des bruts | WAV uniquement, à la meilleure qualité d'enregistrement |
 | Durée des épisodes | Environ 2 h 10 |
 | Extraits de film | Diffusés en direct pendant l'enregistrement, sur une piste séparée |
