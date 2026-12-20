@@ -65,7 +65,8 @@ Run the command in the background and wait for it to finish; tell the user it is
 When it finishes, a few lines and nothing more:
 
 - the output folder and the files written (the `Written: …` lines);
-- the markers by type, counted from the `Type` column of the `## Timecodes` table in `<name>.edit.md` (`Requested cut`, `Clip to add`, `Film clip`, `Overlap`, `Hesitation`, `Suggestion`, `Theme song`);
+- the markers by type, counted from the `Type` column of the `## Timecodes` table in `<name>.edit.md` (`Requested cut`, `Clip to add`, `Film clip`, `Overlap`, `Suggestion`, `Theme song`);
+- the `Hesitation` markers: not in that table, their count is the "N flagged" on the first line of the `### Hesitations` section (the "removed" ones are already cut);
 - Claude's status, from the first line of the `### Claude's opinions` section;
 - every line of the run that starts with `⚠`, as is;
 - how to bring it into Logic Pro: drag the `.wav` tracks (not the mix) into the project, all at the start; then import the markers, either **File > Import > MIDI File** with `<name>.markers.mid`, or the markers of the mix WAV.

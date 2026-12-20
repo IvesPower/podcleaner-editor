@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "podcleaner-editor",
-      "source": "./",
+      "source": "./plugins/podcleaner-editor",
       "description": "Pre-edit a podcast episode with the podcleaner-editor CLI from Claude Code."
     }
   ]
