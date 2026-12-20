@@ -56,8 +56,8 @@ def _ask_output_dir(current: Path | None) -> Path:
 
 def _ask_layout(current: str) -> config.Layout:
     typer.echo("How are your episodes recorded?")
-    typer.echo("  separate: one WAV file per voice, plus the film track")
-    typer.echo("  mixed:    one stereo WAV with both voices, plus the film track")
+    typer.echo("  separate: one WAV file per voice (plus the film track, if any)")
+    typer.echo("  mixed:    one stereo WAV with both voices (plus the film track, if any)")
     while True:
         answer = typer.prompt("Recording layout", default=current).strip().lower()
         if answer in config.LAYOUTS:
@@ -121,4 +121,4 @@ def run_wizard(path: Path) -> None:
     voices = "--voice <voice A.wav> --voice <voice B.wav>"
     if answers.layout == "mixed":
         voices = "--voice <voices.wav>"
-    typer.echo(f"\nNext: {prog_name()} run {voices} --film <film.wav> --name <episode> --dry-run")
+    typer.echo(f"\nNext: {prog_name()} run {voices} [--film <film.wav>] --name <episode> --dry-run")

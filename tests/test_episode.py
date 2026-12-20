@@ -74,3 +74,18 @@ def test_load_episode_missing_file(make_wav, tmp_path):
     missing = tmp_path / "nope.wav"
     with pytest.raises(EditorError, match="nope.wav"):
         load_episode([missing], film, "ep", NAMED)
+
+
+def test_voices_only_episode(make_wav, tmp_path):
+    v = make_wav(tmp_path / "v.wav", seconds=3, channels=2)
+    ep = load_episode([v], None, "Ep", NAMED)
+    assert ep.film is None and not ep.has_film
+    assert [t.label for t in ep.tracks] == ["Julien + Marc"]
+    assert ep.layout == "mixed"
+
+
+def test_voices_only_length_mismatch(make_wav, tmp_path):
+    a = make_wav(tmp_path / "a.wav", seconds=3)
+    b = make_wav(tmp_path / "b.wav", seconds=10)
+    with pytest.raises(EditorError, match="same length"):
+        load_episode([a, b], None, "Ep", NAMED)
