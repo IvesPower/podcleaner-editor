@@ -32,7 +32,7 @@ Le hook `.claude/hooks/python_checks.py` lance Ruff et les tests rapides après 
 
 ## Skills
 
-- `pre-edit` (`skills/pre-edit/`, le plugin du dépôt) : pré-monter un épisode en langage courant ; pour l'essayer depuis sa copie, `claude --plugin-dir .`.
+- `pre-edit` (`plugins/podcleaner-editor/skills/pre-edit/`, le plugin du dépôt) : pré-monter un épisode en langage courant ; pour l'essayer depuis sa copie, `claude --plugin-dir plugins/podcleaner-editor`.
 - `test-rapide` (`.claude/skills/`) : la vraie CLI sur des épisodes générés, dans chaque forme, et sur `samples/pedit` ; avant une PR qui touche la chaîne, le montage, le son ou la CLI.
 - `compat-windows` (`.claude/skills/`) : avant chaque version.
 - `graphify` : voir plus bas.

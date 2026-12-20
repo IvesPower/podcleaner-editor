@@ -32,7 +32,7 @@ The `.claude/hooks/python_checks.py` hook runs Ruff and the fast tests after eac
 
 ## Skills
 
-- `pre-edit` (`skills/pre-edit/`, the repository's plugin): pre-edit an episode in plain words; to try it from your checkout, `claude --plugin-dir .`.
+- `pre-edit` (`plugins/podcleaner-editor/skills/pre-edit/`, the repository's plugin): pre-edit an episode in plain words; to try it from your checkout, `claude --plugin-dir plugins/podcleaner-editor`.
 - `test-rapide` (`.claude/skills/`): the real CLI on generated episodes, in every layout, and on `samples/pedit`; before a PR that touches the pipeline, rendering, sound or the CLI.
 - `compat-windows` (`.claude/skills/`): before each release.
 - `graphify`: see below.
