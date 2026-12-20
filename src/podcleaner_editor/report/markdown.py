@@ -30,7 +30,7 @@ class SoundInfo:
     """
 
     chain: str
-    film_gain_db: float
+    film_gain_db: float | None  # None: the episode has no film track
     gain_db: float
     capped: bool
     rows: tuple[tuple[str, Loudness, Loudness], ...]
@@ -113,6 +113,8 @@ def _tracks(episode: Episode) -> list[str]:
             format_tc(extra) if extra > _LEFT_OUT_MIN_S else "—",
         ]
         lines.append("| " + " | ".join(cells) + " |")
+    if episode.film is None:
+        lines += ["", "Film track: none (no film clips searched)."]
     return lines
 
 
@@ -150,8 +152,9 @@ def _sound(result: AnalysisResult) -> list[str]:
     sound = result.sound
     if sound is None:
         return ["Not processed: [sound] enabled = false."]
+    film = "—" if sound.film_gain_db is None else f"{sound.film_gain_db:+.1f} dB"
     head = (
-        f"{sound.chain} · film {sound.film_gain_db:+.1f} dB · gain {sound.gain_db:+.1f} dB · "
+        f"{sound.chain} · film {film} · gain {sound.gain_db:+.1f} dB · "
         f"target {sound.target_lufs:.1f} LUFS."
     )
     if sound.capped:

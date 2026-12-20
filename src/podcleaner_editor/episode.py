@@ -1,4 +1,5 @@
-"""An episode: one or two voice tracks and the film track, checked before any analysis."""
+"""An episode: one or two voice tracks and the film track, when there is one, checked before
+any analysis."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -20,15 +21,20 @@ class Track:
 class Episode:
     name: str
     voices: tuple[Track, ...]
-    film: Track
+    film: Track | None = None
 
     @property
     def layout(self) -> Layout:
         return "separate" if len(self.voices) == 2 else "mixed"
 
     @property
+    def has_film(self) -> bool:
+        return self.film is not None
+
+    @property
     def tracks(self) -> tuple[Track, ...]:
-        return (*self.voices, self.film)
+        """The voices, then the film when there is one."""
+        return self.voices if self.film is None else (*self.voices, self.film)
 
     @property
     def duration(self) -> float:
@@ -42,8 +48,11 @@ def _wav_info(path: Path) -> AudioInfo:
     return info
 
 
-def load_episode(voices: Sequence[Path], film: Path, name: str, settings: Settings) -> Episode:
-    """Reads the files' facts; one voice file means both voices are mixed on it."""
+def load_episode(
+    voices: Sequence[Path], film: Path | None, name: str, settings: Settings
+) -> Episode:
+    """Reads the files' facts; one voice file means both voices are mixed on it, and no film
+    file means the episode has voices only."""
     if len(voices) not in (1, 2):
         raise EditorError(f"Give 1 or 2 voice files, not {len(voices)}.")
     if len(voices) == 2:
@@ -51,7 +60,7 @@ def load_episode(voices: Sequence[Path], film: Path, name: str, settings: Settin
     else:
         labels = [" + ".join(settings.speakers)]
     tracks = [Track(label, _wav_info(Path(p))) for label, p in zip(labels, voices, strict=True)]
-    film_track = Track("Film", _wav_info(Path(film)))
+    film_track = None if film is None else Track("Film", _wav_info(Path(film)))
     episode = Episode(name=name, voices=tuple(tracks), film=film_track)
 
     durations = [t.info.duration for t in episode.tracks]

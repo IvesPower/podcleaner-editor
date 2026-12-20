@@ -152,3 +152,10 @@ def test_config_shows_values(tmp_path):
     assert f"File: {path}" in result.output
     assert "recording.layout = mixed" in result.output
     assert "silences.min_s = 1.0" in result.output
+
+
+def test_wizard_says_the_film_track_is_optional(tmp_path, interactive):
+    out, path = tmp_path / "Episodes", tmp_path / "config.toml"
+    result = _init(path, f"{out}\ny\nmixed\nJulien\nFranck\ny\n")
+    assert "one stereo WAV with both voices (plus the film track, if any)" in result.output
+    assert "[--film <film.wav>]" in result.output

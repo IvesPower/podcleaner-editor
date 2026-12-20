@@ -46,7 +46,7 @@ Le hook `.claude/hooks/python_checks.py` lance Ruff et les tests rapides après 
 | Plateformes | macOS et Windows ; chemins via `pathlib`, jamais de chemin en dur ; texte en `encoding="utf-8"` |
 | Sans Claude | Tout fonctionne sans Claude : chaque appel a un repli par règle fixe |
 | Accès à Claude | Compte intégré uniquement : CLI Claude Code connectée (abonnement), jamais de clé d'API ni de SDK `anthropic`. La CLI est lancée sans outils, sans session gardée, sans réglages ni MCP, depuis un dossier temporaire, sans `ANTHROPIC_API_KEY` ; une erreur arrête de la solliciter pour le reste du passage (même fonctionnement que podcleaner-clips) |
-| Formes d'enregistrement | `separate` : deux WAV voix + WAV film ; `mixed` : un WAV stéréo des deux voix + WAV film. Avec `mixed`, pas de chevauchements, « euh » retirés seulement sans autre parole en même temps, une seule chaîne de traitement |
+| Formes d'enregistrement | `separate` : deux WAV voix ; `mixed` : un WAV stéréo des deux voix ; dans les deux cas, un WAV film s'il y en a un (`--film` facultatif : sans film, ni extraits, ni gain du film, ni `.film.wav`). Avec `mixed`, pas de chevauchements, « euh » retirés seulement sans autre parole en même temps, une seule chaîne de traitement |
 | Format des bruts | WAV uniquement |
 | Durée des épisodes | Environ 2 h 10 : analyse sur une copie mono 16 kHz, jamais l'audio pleine résolution en mémoire |
 | Blancs | Tout silence > 1 s où toutes les pistes se taisent est ramené à ~0,4 s, avec un fondu |

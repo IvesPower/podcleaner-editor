@@ -104,3 +104,21 @@ def test_learn_command(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     assert f"Learned 1 cut examples from final ({store})." in result.output
+
+
+def test_run_without_film_is_accepted(make_wav, tmp_path, monkeypatch):
+    from podcleaner_editor import cli
+
+    v = make_wav(tmp_path / "v.wav", seconds=3, channels=2)
+    calls = []
+    real_load = cli.load_episode
+
+    def recording_load(voices, film, name, settings):
+        calls.append(film)
+        return real_load(voices, film, name, settings)
+
+    monkeypatch.setattr(cli, "load_episode", recording_load)
+    monkeypatch.setattr(pipeline, "run", lambda *a, **k: [])
+    result = CliRunner().invoke(app, ["run", "--voice", str(v), "--out", str(tmp_path / "Ep")])
+    assert result.exit_code == 0, result.output
+    assert calls == [None]

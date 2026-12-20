@@ -192,10 +192,14 @@ def analyze(
 
     progress("Decoding the tracks…")
     voices = [decode(track.info.path) for track in episode.voices]
-    film = decode(episode.film.info.path)
     voice_levels = [frame_levels(x, ANALYSIS_RATE, hop) for x in voices]
-    film_levels = frame_levels(film, ANALYSIS_RATE, hop)
-    del film  # only its levels are needed from here on
+    film_on: list[Interval] = []
+    clips: list[Interval] = []
+    if episode.film is not None:
+        progress("Looking for film clips…")
+        film_levels = frame_levels(decode(episode.film.info.path), ANALYSIS_RATE, hop)
+        film_on = film_activity(film_levels, hop, settings.film_threshold_dbfs)
+        clips = film_clips(film_on, settings.film_merge_gap_s, settings.film_min_clip_s)
 
     progress("Detecting speech…")
     speech = [vad(x, settings) for x in voices]
@@ -214,18 +218,9 @@ def analyze(
     else:
         own = speech  # one track holds both voices: no bleed to remove, no overlap to find
 
-    progress("Looking for film clips…")
-    film_on = film_activity(film_levels, hop, settings.film_threshold_dbfs)
-    clips = film_clips(film_on, settings.film_merge_gap_s, settings.film_min_clip_s)
     for clip in clips:
         events.append(
-            Event(
-                EventType.FILM_CLIP,
-                clip.start,
-                clip.end,
-                episode.film.label,
-                "Activity on the film track",
-            )
+            Event(EventType.FILM_CLIP, clip.start, clip.end, "Film", "Activity on the film track")
         )
 
     words, transcription = _transcribe(
@@ -278,7 +273,8 @@ def analyze(
     progress("Looking for long silences…")
     loud = [_loud(levels, settings) for levels in voice_levels]
     activities = [subtract(x, speech_cuts) for x in [*own, *loud]]
-    cuts = find_silence_cuts([*activities, film_on], episode.duration, settings)
+    film_activities = [film_on] if episode.film is not None else []
+    cuts = find_silence_cuts([*activities, *film_activities], episode.duration, settings)
     silence_cuts, shortened = _silence_pieces(cuts, speech_cuts, hop)
 
     gates = None
@@ -437,10 +433,13 @@ def _render(
             episode.voices, voice_slugs([t.label for t in episode.voices]), strict=True
         )
     ]
-    raw_film = episode.film.info.path
-    tracks.append(
-        RenderTrack(film or raw_film, out_dir / f"{name}.film.wav", None, sf.info(raw_film).subtype)
-    )
+    if episode.film is not None:
+        raw_film = episode.film.info.path
+        tracks.append(
+            RenderTrack(
+                film or raw_film, out_dir / f"{name}.film.wav", None, sf.info(raw_film).subtype
+            )
+        )
     mix = out_dir / f"{name}.mix.wav"
     midi = out_dir / f"{name}.markers.mid"
 
@@ -463,10 +462,10 @@ def _level(
     processed: dict[str, Path],
     temporaries: list[Path],
     gain_db: float,
-    film_gain_db: float,
-) -> tuple[list[Path], Path]:
-    """Each processed voice at `gain_db`, and the raw film at `film_gain_db + gain_db`, through
-    the limiter into float temporaries; return the voices' copies and the film's."""
+    film_gain_db: float | None,
+) -> tuple[list[Path], Path | None]:
+    """Each processed voice at `gain_db`, and the raw film (if any) at `film_gain_db + gain_db`,
+    through the limiter into float temporaries; return the voices' copies and the film's."""
     episode = result.episode
     labels = [track.label for track in episode.voices]
     voices = []
@@ -477,6 +476,8 @@ def _level(
         with contextlib.suppress(OSError):  # else left to the caller's cleanup
             processed[label].unlink(missing_ok=True)
         voices.append(target)
+    if episode.film is None or film_gain_db is None:
+        return voices, None
     film = _sound_tmp(out_dir, episode.name, "film")
     temporaries.append(film)
     chain = limit_filter(film_gain_db + gain_db, settings.sound_true_peak_db)
@@ -502,7 +503,9 @@ def _render_with_sound(
     # The processed voices, two more voice files at a time (two denoise passes, or limited),
     # the film.
     sizes = [_float_bytes(t.info.path) for t in episode.voices]
-    extra = sum(sizes) + 2 * max(sizes) + _float_bytes(episode.film.info.path)
+    extra = sum(sizes) + 2 * max(sizes)
+    if episode.film is not None:
+        extra += _float_bytes(episode.film.info.path)
     check_space(raw, sum(p.end - p.start for p in pieces), out_dir, extra_bytes=extra)
 
     temporaries: list[Path] = []
@@ -515,27 +518,30 @@ def _render_with_sound(
         # Before the write: once the audio is written, only its own measures remain.
         befores = [measure([path]) for path in raw] + [measure(raw)]
         voices = [processed[t.label] for t in episode.voices]
-        raw_film = episode.film.info.path
-        # The film to the voices' level first, so its loud clips do not hold the gain.
-        clips = any(e.type == EventType.FILM_CLIP for e in result.events)
-        fg = film_gain(measure(voices), befores[len(voices)], has_clips=clips)
-        level = measure([*voices, raw_film], gains_db=[0.0] * len(voices) + [fg])
+        fg: float | None = None
+        if episode.film is None:
+            level = measure(voices)
+        else:
+            raw_film = episode.film.info.path
+            # The film to the voices' level first, so its loud clips do not hold the gain.
+            clips = any(e.type == EventType.FILM_CLIP for e in result.events)
+            fg = film_gain(measure(voices), befores[len(voices)], has_clips=clips)
+            level = measure([*voices, raw_film], gains_db=[0.0] * len(voices) + [fg])
         gain = settings.sound_target_lufs - level.lufs if level.lufs > SILENCE_LUFS else 0.0
         progress("Levelling the tracks…")
         try:
             limited, film = _level(result, settings, out_dir, processed, temporaries, gain, fg)
+            levelled_tracks = [*limited, *([film] if film is not None else [])]
             # The limiter took some loudness off the peaks: make it up, and lower all the
             # tracks as one where they peak together.
-            level = measure([*limited, film])
+            level = measure(levelled_tracks)
             made_up = settings.sound_target_lufs - level.lufs if level.lufs > SILENCE_LUFS else 0.0
-            limiter = link_limit(
-                [*limited, film], limit_level(settings.sound_true_peak_db), made_up
-            )
+            limiter = link_limit(levelled_tracks, limit_level(settings.sound_true_peak_db), made_up)
         except (OSError, sf.SoundFileError) as exc:
             raise EditorError(f"Could not write to {out_dir}: {exc}") from exc
         # What is left is small, and still held by the true peak.
         rest, capped = shared_gain(
-            measure([*limited, film]), settings.sound_target_lufs, settings.sound_true_peak_db
+            measure(levelled_tracks), settings.sound_target_lufs, settings.sound_true_peak_db
         )
         levelled = {t.label: path for t, path in zip(episode.voices, limited, strict=True)}
         outputs = _render(

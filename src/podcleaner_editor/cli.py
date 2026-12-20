@@ -118,7 +118,9 @@ def run_command(
             help="Voice track (WAV). Twice: one file per voice. Once: both voices on one file.",
         ),
     ],
-    film: Annotated[Path, typer.Option("--film", help="Film track (WAV).")],
+    film: Annotated[
+        Path | None, typer.Option("--film", help="Film track (WAV), if the episode has one.")
+    ] = None,
     out: Annotated[
         Path | None,
         typer.Option("--out", help="Folder for this episode's files (else output_dir/<name>)."),
