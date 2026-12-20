@@ -566,6 +566,35 @@ def test_run_writes_every_output(edit_files, tmp_path, monkeypatch):
     assert "### Files\n\n" + "".join(f"- {n}\n" for n in names) in text
 
 
+def test_run_without_film_writes_no_film_track(edit_files, tmp_path, monkeypatch):
+    a, b, _ = edit_files
+    monkeypatch.setattr(pipeline, "speech_intervals", _fake_vad({30: [I(2, 8)], 31: [I(12, 16)]}))
+    out = tmp_path / "out"
+    episode = load_episode([a, b], None, "ep", replace(SETTINGS, sound_enabled=False))
+    paths = pipeline.run(episode, replace(SETTINGS, sound_enabled=False), out, dry_run=False)
+    names = ["ep.julien.wav", "ep.franck.wav", "ep.mix.wav", "ep.markers.mid"]
+    assert paths == [out / "ep.edit.md", *(out / n for n in names)]
+    assert not list(out.glob("*film*"))
+    assert len({sf.info(out / n).frames for n in names[:3]}) == 1
+
+
+def test_run_without_film_mixed_layout(tmp_path, monkeypatch):
+    # Loud enough for the gate (-30 dB), which judges the mixed track on its own level.
+    left = _voice(tmp_path / "l.wav", 30, [(2, 8)], amp=0.2)
+    right = _voice(tmp_path / "r.wav", 30, [(12, 16)], amp=0.2)
+    stereo = tmp_path / "voices.wav"
+    sf.write(stereo, np.stack([sf.read(left)[0], sf.read(right)[0]], axis=1), RATE)
+    monkeypatch.setattr(pipeline, "speech_intervals", lambda samples, st: [I(2, 8), I(12, 16)])
+    out = tmp_path / "out"
+    episode = load_episode([stereo], None, "ep", SETTINGS)
+    pipeline.run(episode, SETTINGS, out, dry_run=False)
+    level = measure([out / "ep.mix.wav"])
+    assert level.lufs == pytest.approx(-16.0, abs=1.0)
+    assert level.true_peak_db <= -1.0 + 0.05
+    text = (out / "ep.edit.md").read_text(encoding="utf-8")
+    assert " · film — · " in _sound_lines(text)[0]
+
+
 def test_markers_match_events_and_flagged_fillers(tmp_path, monkeypatch):
     voices = _voice(tmp_path / "julien.wav", 50)
     film = _film(tmp_path / "film.wav", 50, (0, 0), sr=RATE)

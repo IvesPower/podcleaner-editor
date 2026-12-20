@@ -348,3 +348,13 @@ def test_report_says_no_film_track():
     text = _render(episode=voices_only)
     assert "\n\nFilm track: none (no film clips searched).\n" in text
     assert "film.wav" not in text
+
+
+def test_sound_line_without_film():
+    sound = SoundInfo("filters only", None, 2.0, False, (), -16.0, -1.0)
+    voices_only = Episode("Episode 44", MIXED.voices)
+    text = render_edit_file(
+        AnalysisResult(voices_only, [], CutMap(()), False, sound=sound), "0.1.0", DAY
+    )
+    head = text.split("### Sound\n\n", 1)[1].split("\n", 1)[0]
+    assert head.startswith("filters only · film — · gain +2.0 dB · target -16.0 LUFS.")
