@@ -2,6 +2,7 @@
 
 import contextlib
 import re
+import time
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -77,6 +78,38 @@ def _loud(levels: np.ndarray, settings: Settings) -> list[Interval]:
     return loud_intervals(levels, settings.level_hop_s, threshold)
 
 
+def _time_left(seconds: float) -> str:
+    minutes = round(seconds / 60)
+    if minutes < 1:
+        return "less than a minute left"
+    if minutes < 60:
+        return f"about {minutes} min left"
+    return f"about {minutes // 60} h {minutes % 60:02d} min left"
+
+
+def _transcription_reporter(
+    progress: Callable[[str], None], clock: Callable[[], float] = time.monotonic
+) -> Callable[[float], None]:
+    """A callback for `transcribe_passages` that says each tenth of the speech done, with the
+    time left estimated from the pace so far."""
+    start = clock()
+    said = 0
+
+    def report(fraction: float) -> None:
+        nonlocal said
+        tenth = min(10, int(fraction * 10 + 1e-9))
+        if tenth <= said:
+            return
+        said = tenth
+        if tenth == 10:
+            progress("  100% of the speech transcribed")
+            return
+        left = (clock() - start) / fraction * (1 - fraction)
+        progress(f"  {tenth * 10}% of the speech transcribed, {_time_left(left)}")
+
+    return report
+
+
 def _transcribe(
     episode: Episode,
     own: list[list[Interval]],
@@ -112,7 +145,9 @@ def _transcribe(
         transcriber = transcriber or make_transcriber(settings)
         # Decoded a second time (after the VAD pass) so only one voice is in memory here.
         samples = decode(track.info.path)
-        heard = transcribe_passages(samples, passages, transcriber)
+        heard = transcribe_passages(
+            samples, passages, transcriber, _transcription_reporter(progress)
+        )
         del samples  # free this voice before decoding the next one
         if episode.layout == "separate":
             heard = keep_own_words(heard, own_track, pad)
@@ -661,7 +696,7 @@ def _whole_words(
     if found is not None:
         return found, transcriber
     transcriber = transcriber or make_transcriber(settings)
-    heard = transcribe_passages(samples, passages, transcriber)
+    heard = transcribe_passages(samples, passages, transcriber, _transcription_reporter(progress))
     try:
         save_words(cache_path, "whole", key, heard)
     except OSError as exc:

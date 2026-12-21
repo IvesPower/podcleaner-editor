@@ -8,6 +8,7 @@ All notable changes to podcleaner-editor. Versions follow [Semantic Versioning](
 
 ### Added
 
+- `pedit run` and `pedit learn` say how far the transcription has got: a line at each tenth of the speech transcribed, with the time left estimated from the pace so far, so a long episode no longer looks stuck.
 - A Claude Code plugin from this repository (`claude plugin marketplace add IvesPower/podcleaner-editor`, then `claude plugin install podcleaner-editor@podcleaner-editor`) with a `pre-edit` skill: it finds the episode's WAV files, confirms the `pedit run` command, runs it and sums up the files and markers for Logic Pro.
 - `[paths] episodes_dir`: the folder where the raw recordings are exported, asked by `pedit init` (optional), used by the `pre-edit` skill.
 - `pedit run` works without a film track: `--film` is optional. Without it, no film clips are looked for, there is no film gain and no `.film.wav`, the mix is the sum of the voices, and the edit file says "Film track: none".

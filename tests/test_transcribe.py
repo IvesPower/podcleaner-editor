@@ -36,6 +36,13 @@ def test_transcribe_passages_shifts_times():
     assert [(w.text, w.start) for w in words] == [("a", 3.1), ("b", 3.5), ("a", 10.1), ("b", 10.5)]
 
 
+def test_transcribe_passages_reports_the_share_of_speech_done():
+    samples = np.zeros(20 * ANALYSIS_RATE, dtype=np.float32)
+    done: list[float] = []
+    transcribe_passages(samples, [I(10.0, 12.0), I(3.0, 4.0)], FakeTranscriber(), done.append)
+    assert done == pytest.approx([2 / 3, 1.0])
+
+
 def _use_backend(monkeypatch, darwin: bool):
     monkeypatch.setattr(transcribe.sys, "platform", "darwin" if darwin else "linux")
     monkeypatch.setattr(transcribe.platform, "machine", lambda: "arm64" if darwin else "x86_64")
