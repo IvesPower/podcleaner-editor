@@ -3,6 +3,7 @@ elsewhere."""
 
 import platform
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -142,12 +143,23 @@ def make_transcriber(settings: Settings) -> Transcriber:
 
 
 def transcribe_passages(
-    samples: np.ndarray, passages: list[Interval], transcriber: Transcriber
+    samples: np.ndarray,
+    passages: list[Interval],
+    transcriber: Transcriber,
+    on_progress: Callable[[float], None] | None = None,
 ) -> list[Word]:
-    """The words of every passage, on the time axis of `samples` (mono 16 kHz)."""
+    """The words of every passage, on the time axis of `samples` (mono 16 kHz).
+
+    `on_progress` gets the share of the speech done (0 to 1) after each passage.
+    """
     words: list[Word] = []
+    total = sum(p.duration for p in passages)
+    done = 0.0
     for passage in passages:
         chunk = samples[int(passage.start * ANALYSIS_RATE) : int(passage.end * ANALYSIS_RATE)]
         words.extend(transcriber.words(chunk, passage.start))
+        done += passage.duration
+        if on_progress and total > 0:
+            on_progress(done / total)
     words.sort(key=lambda w: w.start)
     return words

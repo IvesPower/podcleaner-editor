@@ -356,6 +356,50 @@ def test_second_run_reads_the_cache(quiet_film_files, tmp_path):
     assert not any("downloaded" in s for s in steps)
 
 
+def test_transcription_progress_every_tenth():
+    now = [0.0]
+    steps: list[str] = []
+    report = pipeline._transcription_reporter(steps.append, clock=lambda: now[0])
+    for fraction, t in [(0.05, 30.0), (0.12, 60.0), (0.15, 70.0), (0.55, 300.0), (1.0, 500.0)]:
+        now[0] = t
+        report(fraction)
+    assert steps == [
+        "  10% of the speech transcribed, about 7 min left",
+        "  50% of the speech transcribed, about 4 min left",
+        "  100% of the speech transcribed",
+    ]
+
+
+def test_transcription_progress_time_left_wording():
+    now = [0.0]
+    steps: list[str] = []
+    report = pipeline._transcription_reporter(steps.append, clock=lambda: now[0])
+    now[0] = 5.0
+    report(0.5)
+    assert steps == ["  50% of the speech transcribed, less than a minute left"]
+    steps.clear()
+    now[0] = 0.0
+    report = pipeline._transcription_reporter(steps.append, clock=lambda: now[0])
+    now[0] = 9.0 * 60
+    report(0.1)
+    assert steps == ["  10% of the speech transcribed, about 1 h 21 min left"]
+
+
+def test_analyze_reports_transcription_progress(quiet_film_files):
+    a, b, film = quiet_film_files
+    episode = load_episode([a, b], film, "ep", SETTINGS)
+    fake = _FakeTranscriber({"julien": _words(("bonjour", 16.0, 16.5))})
+    vad = _fake_vad({90: [I(15, 45)], 91: [I(50, 55)]})
+    steps: list[str] = []
+    _analyze(episode, fake, vad, progress=steps.append)
+    julien = steps.index(
+        "Transcribing Julien… (the Whisper model is downloaded on first use, about 1.6 GB)"
+    )
+    franck = steps.index("Transcribing Franck…")
+    assert "  100% of the speech transcribed" in steps[julien:franck]
+    assert steps[franck + 1 :].count("  100% of the speech transcribed") == 1
+
+
 def test_transcriber_created_only_on_a_cache_miss(quiet_film_files, tmp_path, monkeypatch):
     a, b, film = quiet_film_files
     episode = load_episode([a, b], film, "ep", SETTINGS)
